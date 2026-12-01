@@ -1,4 +1,4 @@
-#Business Analytics Portfolio
+Business Analytics Portfolio
 
 Hi, I'm Sebastián Castro Duarte. I'm pursuing an M.S. in Business Analytics at the
 University of Houston (C.T. Bauer College of Business), expected May 2028. I earned my
@@ -9,7 +9,7 @@ business problem, such as what credit card clients will default, which inspectio
 or what customers say in reviews, and ends with findings and recommendations a decision-maker
 could act on.
 
-**Tools:** R (tidyverse, tidymodels, tm, syuzhet), R Markdown, Python, Excel, PowerPoint, Canva
+**Tools:** R (tidyverse, tidymodels, tm, syuzhet), R Markdown, PowerPoint, Canva
 
 **Connect:** [LinkedIn](www.linkedin.com/in/sebastián-castro-duarte-scd)
 
@@ -19,7 +19,7 @@ could act on.
 
 | # | Project | Business question | Methods | Data | Key takeaway |
 |---|---------|-------------------|---------|------|--------------|
-| 1 | [Credit Card Default (Final Project)](./Project-2-Default-Final-Project) | Which clients will miss their next payment, and who should the bank contact first? | KNN, logistic regression (stepwise), decision tree, random forest | Taiwan credit card clients, 30,000 records | Random forest performed best (AUC 0.767). Payment history was the strongest predictor, and the default rate doubles from 34% to 69% when a delay goes from 1 to 2 months. |
+| 1 | [Credit Card Default (Final Project)](./Project-Default-Credit-Cards-Final-Project) | Which clients will miss their next payment, and who should the bank contact first? | KNN, logistic regression (stepwise), decision tree, random forest | Taiwan credit card clients, 30,000 records | Random forest performed best (AUC 0.767). Payment history was the strongest predictor, and the default rate doubles from 34% to 69% when a delay goes from 1 to 2 months. |
 | 2 | [Credit Risk and Lending (Capital One case)](./Project-Capital-One) | Can a lender predict bad credit risk and weigh the cost of mistakes? | Logistic regression (full and stepwise), decision tree, cost-sensitive cut-off, bias check | Statlog German Credit, 1,000 applicants | Logistic regression beat the tree (AUC 0.84 vs 0.74). Setting the cut-off from the cost of mistakes cut expected cost by about 45%. |
 | 3 | [Breast Tumor Classification (Healthcare)](./Project-Healthcare) | Can cell measurements from biopsy images help prioritize samples for pathologist review? | Logistic regression (full and stepwise), random forest, cut-off analysis | Breast Cancer Wisconsin (Diagnostic), 569 patients | All models reached AUC of about 0.99. A 0.35 cut-off found every malignant tumor in the test set with only a few extra reviews. |
 | 4 | [Food Inspection Risk (Government)](./Project-Government) | Which scheduled inspections are most likely to fail, so limited inspectors go there first? | Logistic regression, random forest, history features built per license | Chicago Food Inspections, about 118,000 inspections (2018-2025) | Predictive power was modest (AUC about 0.65). Inspection type and a place's past fail rate mattered most, and the city's risk category added little. |
