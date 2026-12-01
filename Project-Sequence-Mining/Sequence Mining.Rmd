@@ -1,0 +1,446 @@
+---
+title: "Sequence Mining Homework"
+author: "Sebastian Castro"
+date: "2026-11-19"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r, Define Objectives}
+
+#Define Objectives
+
+#Business Problem: Restaurants can use the reviews customers leave on sites like
+#Yelp to use as feedback. The problem is, it takes a lot of time to go through
+#each review. However, using text mining  analyst can identify what customers
+#point out that they like or dislike on the reviews.
+
+#Business Questions:
+#1. What are the most common words used on the reviews?
+#2. Do the positive and negative reviews use the same or different words?
+#3. What emotions are put into the reviews?
+#4. Can a sentiment score calculated from the text agree with the label of each
+#review? Which sentiment method works better?
+
+#The main objective is to use text mining to transform the reviews into information
+#the restaurants can use.
+```
+
+```{r, Data Collection & Understanding}
+
+#Data Collection & Understanding
+
+#1 - Text: The review written by a customer on Yelp.
+#2 - Label: Sentiment label given to each review. 1 = Positive, 0 = Negative.
+#3 - Sentiment: This is later added as a factor. Positive and Negative as well.
+
+#Libraries
+library("tm")
+library("SnowballC")
+library("wordcloud")
+library("RColorBrewer")
+library("syuzhet")
+library("ggplot2")
+
+#File
+raw <- readLines("yelp_labelled.csv", encoding = "UTF-8")
+
+#Number of lines and first lines of the raw file
+length(raw)
+head(raw, 5)
+```
+
+```{r, Data Cleaning & Preparation}
+
+#Data Cleaning & Preparation
+
+#Separating the review and the label
+raw <- raw[raw != ""]                  
+raw <- gsub("\t", ",", raw)            
+raw <- gsub("\"", "", raw)             
+raw <- sub(",+$", "", raw)             
+
+label <- as.numeric(sub(".*,([01])$", "\\1", raw))   
+text  <- sub(",[01]$", "", raw)                      
+
+#Remove the accented characters to avoid problems with the text functions
+text <- iconv(text, from = "UTF-8", to = "ASCII", sub = "")
+
+reviews <- data.frame(text = text, label = label, stringsAsFactors = FALSE)
+reviews$sentiment <- factor(reviews$label, levels = c(0, 1),
+                            labels = c("Negative", "Positive"))
+
+# Number of observations and variables
+dim(reviews)
+
+# Storage types and sample values
+str(reviews)
+
+# Preview the first six observations
+head(reviews)
+
+# Number of reviews of each type
+table(reviews$sentiment)
+
+# Check for missing values
+sum(is.na(reviews))
+
+# Count identical reviews
+sum(duplicated(reviews$text))
+
+#Handling missing values and duplicates
+#There are not missing values but some rows are duplicates. To avoid that those
+#rows affect the frequency of the analysis, I will erase them and leave only 1 copy.
+reviews <- reviews[!duplicated(reviews$text), ]
+dim(reviews)
+table(reviews$sentiment)
+
+text  <- reviews$text
+label <- reviews$label
+
+#Text pre-processing
+clean_corpus <- function(x) {
+  # Load the data as a corpus
+  corp <- Corpus(VectorSource(x))
+  # Replacing "/", "@" and "|" with space
+  toSpace <- content_transformer(function(x, pattern) gsub(pattern, " ", x))
+  corp <- tm_map(corp, toSpace, "/")
+  corp <- tm_map(corp, toSpace, "@")
+  corp <- tm_map(corp, toSpace, "\\|")
+  # Convert the text to lower case
+  corp <- tm_map(corp, content_transformer(tolower))
+  # Remove numbers
+  corp <- tm_map(corp, removeNumbers)
+  # Remove english common stopwords
+  corp <- tm_map(corp, removeWords, stopwords("english"))
+  # Remove my own stop words: all the reviews are about a "place" or a "restaurant",
+  # so these words do not help to differentiate the reviews. "s" and "t" are leftovers
+  # of words like "it's" and "don't".
+  corp <- tm_map(corp, removeWords, c("s", "t", "place", "restaurant"))
+  # Remove punctuations
+  corp <- tm_map(corp, removePunctuation)
+  # Eliminate extra white spaces
+  corp <- tm_map(corp, stripWhitespace)
+  # Text stemming - which reduces words to their root form
+  corp <- tm_map(corp, stemDocument)
+  corp}
+
+TextDoc <- clean_corpus(text)
+
+#Compare one review before and after the cleaning
+text[2]
+as.character(TextDoc[[2]])
+
+#Step 3 - Build the term-document matrix
+TextDoc_dtm <- TermDocumentMatrix(TextDoc)
+TextDoc_dtm
+
+dtm_m <- as.matrix(TextDoc_dtm)
+
+# Sort by decreasing value of frequency
+dtm_v <- sort(rowSums(dtm_m), decreasing = TRUE)
+dtm_d <- data.frame(word = names(dtm_v), freq = dtm_v)
+
+#Handling outliers and scaling
+#These steps are not necessary in this case since we work with text instead of numbers.
+#Short and long reviews are kept as they are, and the words are used as they are.
+```
+
+```{r, Exploratory Data Analysis (EDA)}
+
+#Exploratory Data Analysis (EDA)
+
+#Setup
+# Apply a simple theme to all plots
+theme_set(theme_minimal(base_size = 12))
+
+# Same colors for the sentiment of the review in every plot
+label_colors <- c("Negative" = "firebrick", "Positive" = "steelblue")
+
+#Length of the reviews (number of words)
+reviews$n_words <- sapply(strsplit(reviews$text, " "), length)
+summary(reviews$n_words)
+
+ggplot(reviews, aes(x = n_words, fill = sentiment)) +
+  geom_histogram(bins = 25, position = "dodge") +
+  scale_fill_manual(values = label_colors) +
+  labs(title = "Length of the Reviews",
+       x = "Number of words in the review",
+       y = "Number of reviews",
+       fill = "Label")
+
+#Average length by type of review
+aggregate(reviews$n_words, by = list(sentiment = reviews$sentiment), FUN = mean)
+
+#Size of the vocabulary after the cleaning
+nrow(dtm_d)
+
+# Display the top 10 most frequent words
+head(dtm_d, 10)
+
+# Plot the most frequent words
+barplot(dtm_d[1:10, ]$freq, las = 2, names.arg = dtm_d[1:10, ]$word,
+        col = "purple", main = "Top 10 most frequent words",
+        ylab = "Word frequencies")
+
+#Word cloud of all the reviews
+set.seed(1234)
+wordcloud(words = dtm_d$word, freq = dtm_d$freq, min.freq = 3,
+          max.words = 100, random.order = FALSE, rot.per = 0.40,
+          scale = c(3, 0.5),
+          colors = brewer.pal(8, "Dark2"))
+
+#Words that appear a lot (at least 25 times)
+findFreqTerms(TextDoc_dtm, lowfreq = 25)
+
+#Do the words move together?
+#The reviews are very short, so strong correlations shouldn't be common.
+#After running the analysis, I found only some of the words are important.
+#For that reason, to save space, I will focus on those words with a low 
+#correlation limit.
+findAssocs(TextDoc_dtm,
+           terms = c("food", "servic", "wait", "disappoint"),
+           corlimit = 0.2)
+
+#Do positive and negative reviews use different words?
+#The same cleaning and frequencies are repeated for each group of reviews.
+pos_dtm <- TermDocumentMatrix(clean_corpus(text[label == 1]))
+neg_dtm <- TermDocumentMatrix(clean_corpus(text[label == 0]))
+
+pos_v <- sort(rowSums(as.matrix(pos_dtm)), decreasing = TRUE)
+neg_v <- sort(rowSums(as.matrix(neg_dtm)), decreasing = TRUE)
+pos_d <- data.frame(word = names(pos_v), freq = pos_v)
+neg_d <- data.frame(word = names(neg_v), freq = neg_v)
+
+top_words <- data.frame(rank = 1:10,
+                        positive_word = pos_d$word[1:10],
+                        positive_freq = pos_d$freq[1:10],
+                        negative_word = neg_d$word[1:10],
+                        negative_freq = neg_d$freq[1:10])
+top_words
+
+#Word clouds: positive reviews (left) vs negative reviews (right)
+par(mfrow = c(1, 2))
+set.seed(1234)
+wordcloud(words = pos_d$word, freq = pos_d$freq, min.freq = 2,
+          max.words = 60, random.order = FALSE, rot.per = 0.30,
+          scale = c(3, 0.5),
+          colors = brewer.pal(8, "Blues")[4:8])
+title("Positive reviews")
+set.seed(1234)
+wordcloud(words = neg_d$word, freq = neg_d$freq, min.freq = 2,
+          max.words = 60, random.order = FALSE, rot.per = 0.30,
+          scale = c(3, 0.5),
+          colors = brewer.pal(8, "Reds")[4:8])
+title("Negative reviews")
+par(mfrow = c(1, 1))
+```
+
+```{r, Data Modeling & Analysis}
+
+#Data Modeling & Analysis
+
+#Step 1 - Sentiment score with three different methods
+#Different methods have different scales, so they are compared using the sign
+#(positive, negative or neutral)
+# regular sentiment score using get_sentiment() function
+syuzhet_vector <- get_sentiment(text, method = "syuzhet")
+head(syuzhet_vector)
+summary(syuzhet_vector)
+
+# bing
+bing_vector <- get_sentiment(text, method = "bing")
+head(bing_vector)
+summary(bing_vector)
+
+# afinn
+afinn_vector <- get_sentiment(text, method = "afinn")
+head(afinn_vector)
+summary(afinn_vector)
+
+#Compare the first six reviews of each method using the sign function
+rbind(sign(head(syuzhet_vector)),
+      sign(head(bing_vector)),
+      sign(head(afinn_vector)))
+
+#Put everything together with the label of each review
+scores <- data.frame(sentiment = reviews$sentiment,
+                     syuzhet = syuzhet_vector,
+                     bing = bing_vector,
+                     afinn = afinn_vector)
+
+#Average score by type of review
+aggregate(scores[, 2:4], by = list(sentiment = scores$sentiment), FUN = mean)
+
+#Distribution of the syuzhet score by type of review
+ggplot(scores, aes(x = syuzhet, fill = sentiment)) +
+  geom_histogram(bins = 25, position = "identity", alpha = 0.6) +
+  scale_fill_manual(values = label_colors) +
+  labs(title = "Sentiment Score (syuzhet) by Label of the Review",
+       x = "Sentiment score",
+       y = "Number of reviews",
+       fill = "Label")
+
+#Does the score agree with the label of the review?
+#A review is predicted as positive if its score is above 0, negative if it is below 0,
+#and neutral if it is exactly 0.
+eval_method <- function(score, label) {
+  pred <- sign(score)
+  scored <- pred != 0
+  correct <- (pred == 1 & label == 1) | (pred == -1 & label == 0)
+  c("Neutral reviews" = sum(!scored),
+    "Accuracy (scored reviews)" = round(sum(correct) / sum(scored), 3),
+    "Accuracy (all reviews)" = round(sum(correct) / length(label), 3))}
+
+results <- rbind(syuzhet = eval_method(syuzhet_vector, label),
+                 bing = eval_method(bing_vector, label),
+                 afinn = eval_method(afinn_vector, label))
+results
+
+#Confusion table of each method (rows = predicted, columns = actual label)
+table(Predicted = sign(syuzhet_vector), Actual = label)
+table(Predicted = sign(bing_vector), Actual = label)
+table(Predicted = sign(afinn_vector), Actual = label)
+
+#Which reviews did the syuzhet method get wrong? (to understand the errors)
+wrong <- which((sign(syuzhet_vector) == -1 & label == 1) |
+               (sign(syuzhet_vector) == 1 & label == 0))
+length(wrong)
+wrong_df <- data.frame(review = substr(text[wrong], 1, 60),
+                       label = label[wrong],
+                       score = syuzhet_vector[wrong])
+knitr::kable(head(wrong_df, 8), align = "l")
+
+
+#Emotions with the NRC method
+d <- get_nrc_sentiment(text)
+head(d, 10)
+
+#Total count of each emotion (the first 8 columns are the emotions)
+td_new2 <- data.frame(sentiment = names(d)[1:8],
+                      count = colSums(d[, 1:8]))
+rownames(td_new2) <- NULL
+td_new2
+
+#Plot One - count of words associated with each emotion
+ggplot(td_new2, aes(x = sentiment, y = count, fill = sentiment)) +
+  geom_bar(stat = "identity") +
+  labs(title = "Emotions in the Reviews", x = "Emotion", y = "count") +
+  theme(axis.text.x = element_text(angle = 40, hjust = 1))
+
+#Plot Two - emotions in positive vs negative reviews
+emo_label <- rbind(
+  data.frame(sentiment = names(d)[1:8], count = colSums(d[label == 1, 1:8]),
+             group = "Positive"),
+  data.frame(sentiment = names(d)[1:8], count = colSums(d[label == 0, 1:8]),
+             group = "Negative"))
+rownames(emo_label) <- NULL
+
+ggplot(emo_label, aes(x = sentiment, y = count, fill = group)) +
+  geom_bar(stat = "identity", position = "dodge") +
+  scale_fill_manual(values = label_colors) +
+  labs(title = "Emotions in Positive vs Negative Reviews",
+       x = "Emotion", y = "count", fill = "Label") +
+  theme(axis.text.x = element_text(angle = 40, hjust = 1))
+
+#Positive and negative words found by NRC, by type of review
+aggregate(d[, c("negative", "positive")], by = list(sentiment = reviews$sentiment),
+          FUN = sum)
+```
+
+```{r, Visualization & Reporting}
+
+#Visualization & Reporting
+
+#Summary table: performance of each sentiment method
+knitr::kable(results, align = "c")
+
+#Summary table: most frequent words in positive and negative reviews
+knitr::kable(top_words, align = "c")
+
+#Average sentiment score of each method by type of review (all in one plot)
+#Scores are divided by the standard deviation of each method so that the different
+#scales can be compared in the same plot.
+scaled <- data.frame(sentiment = scores$sentiment,
+                     syuzhet = scores$syuzhet / sd(scores$syuzhet),
+                     bing = scores$bing / sd(scores$bing),
+                     afinn = scores$afinn / sd(scores$afinn))
+avg_scaled <- aggregate(scaled[, 2:4], by = list(sentiment = scaled$sentiment),
+                        FUN = mean)
+avg_long <- data.frame(sentiment = rep(avg_scaled$sentiment, 3),
+                       method = rep(names(avg_scaled)[2:4], each = 2),
+                       average = c(avg_scaled$syuzhet, avg_scaled$bing,
+                                   avg_scaled$afinn))
+
+ggplot(avg_long, aes(x = method, y = average, fill = sentiment)) +
+  geom_bar(stat = "identity", position = "dodge") +
+  scale_fill_manual(values = label_colors) +
+  labs(title = "Average Sentiment Score by Method and Label",
+       x = "Method",
+       y = "Average score (in standard deviations)",
+       fill = "Label")
+
+#Final word cloud of all the reviews
+set.seed(1234)
+wordcloud(words = dtm_d$word, freq = dtm_d$freq, min.freq = 3,
+          max.words = 100, random.order = FALSE, rot.per = 0.40,
+          colors = brewer.pal(8, "Dark2"))
+```
+
+```{r, Insights & Recommendations}
+
+#Insights & Recommendations
+
+#The numbers in this section are calculated from the results above
+best <- rownames(results)[which.max(results[, "Accuracy (all reviews)"])]
+cat("Reviews analyzed:", nrow(reviews), "\n")
+cat("Top 5 words:", paste(dtm_d$word[1:5], collapse = ", "), "\n")
+cat("Top 5 words in positive reviews:", paste(pos_d$word[1:5], collapse = ", "), "\n")
+cat("Top 5 words in negative reviews:", paste(neg_d$word[1:5], collapse = ", "), "\n")
+cat("Method that agrees the most with the label:", best,
+    "with an accuracy of", max(results[, "Accuracy (all reviews)"]), "\n")
+best_scored <- rownames(results)[which.max(results[, "Accuracy (scored reviews)"])]
+cat("Most accurate among the reviews it scored:", best_scored,
+    "with an accuracy of", max(results[, "Accuracy (scored reviews)"]), "\n")
+cat("Most frequent emotion:", td_new2$sentiment[which.max(td_new2$count)], "\n")
+
+#Insights
+#The reviews are fairly balanced, half of them are negative and half positive. So,
+#a sentiment model that only guesses one or the other would have an accuracy of 50%.
+#There is low association between words since the reviews are very short.
+#The word clouds of positive and negative reviews share some words, but most of their
+#vocabulary is different. This means, the words customers use explain a lot about
+#their experiences.
+#The three sentiment methods give a higher average score to the positive reviews than
+#to the negative ones, so the text really carries the sentiment of the customer.
+#The three methods do not give exactly the same answer, because each one uses a
+#different dictionary of words and a different scale.
+
+#Recommendations
+#Use the most frequent words of the negative reviews as a guide to solve those problems
+#first, or give them higher priority.
+#Use the sentiment scores to sort the reviews. This will save managers a lot of time.
+#Use the positive words in Marketing and in the menu.
+#Track the average sentiment every month to see if the changes are working.
+
+#Limitations
+#The dataset has only 996 short reviews, so the results may not apply to other
+#restaurants or to longer reviews.
+#The dictionaries do not understand sarcasm, negations or the context of the sentence.
+#Stemming cuts some words (like "servic" or "realli").
+```
+
+```{r, References}
+
+#References
+
+#Dataset
+#yelp_labelled
+
+#Feinerer, I. (2025). Introduction to the tm Package: Text Mining in R. CRAN.
+#https://cran.r-project.org/package=tm
+
+#Jockers, M. L. (2015). Syuzhet: Extract Sentiment and Plot Arcs from Text.
+#https://github.com/mjockers/syuzhet
+```

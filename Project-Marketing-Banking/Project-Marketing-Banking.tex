@@ -1,0 +1,1693 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\documentclass[
+]{article}
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{color}
+\usepackage{fancyvrb}
+\newcommand{\VerbBar}{|}
+\newcommand{\VERB}{\Verb[commandchars=\\\{\}]}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\}}
+% Add ',fontsize=\small' for more characters per line
+\usepackage{framed}
+\definecolor{shadecolor}{RGB}{248,248,248}
+\newenvironment{Shaded}{\begin{snugshade}}{\end{snugshade}}
+\newcommand{\AlertTok}[1]{\textcolor[rgb]{0.94,0.16,0.16}{#1}}
+\newcommand{\AnnotationTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\AttributeTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{#1}}
+\newcommand{\BaseNTok}[1]{\textcolor[rgb]{0.00,0.00,0.81}{#1}}
+\newcommand{\BuiltInTok}[1]{#1}
+\newcommand{\CharTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\CommentTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textit{#1}}}
+\newcommand{\CommentVarTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\ConstantTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{#1}}
+\newcommand{\ControlFlowTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{\textbf{#1}}}
+\newcommand{\DataTypeTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{#1}}
+\newcommand{\DecValTok}[1]{\textcolor[rgb]{0.00,0.00,0.81}{#1}}
+\newcommand{\DocumentationTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\ErrorTok}[1]{\textcolor[rgb]{0.64,0.00,0.00}{\textbf{#1}}}
+\newcommand{\ExtensionTok}[1]{#1}
+\newcommand{\FloatTok}[1]{\textcolor[rgb]{0.00,0.00,0.81}{#1}}
+\newcommand{\FunctionTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{\textbf{#1}}}
+\newcommand{\ImportTok}[1]{#1}
+\newcommand{\InformationTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\KeywordTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{\textbf{#1}}}
+\newcommand{\NormalTok}[1]{#1}
+\newcommand{\OperatorTok}[1]{\textcolor[rgb]{0.81,0.36,0.00}{\textbf{#1}}}
+\newcommand{\OtherTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{#1}}
+\newcommand{\PreprocessorTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textit{#1}}}
+\newcommand{\RegionMarkerTok}[1]{#1}
+\newcommand{\SpecialCharTok}[1]{\textcolor[rgb]{0.81,0.36,0.00}{\textbf{#1}}}
+\newcommand{\SpecialStringTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\StringTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\VariableTok}[1]{\textcolor[rgb]{0.00,0.00,0.00}{#1}}
+\newcommand{\VerbatimStringTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\WarningTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\usepackage{graphicx}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{% scales image to fit in text height/width
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi% select the smaller of both
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi%
+}
+% Set default figure placement to htbp
+\def\fps@figure{htbp}
+\makeatother
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+% fallback for those not using the hyperref driver hyperxmp:
+\makeatletter
+\@ifundefined{xmpquote}{\newcommand{\xmpquote}[1]{#1}}{}
+\makeatother
+\hypersetup{
+  pdftitle={Project Marketing Bank},
+  pdfauthor={Sebastian Castro},
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+
+\title{Project Marketing Bank}
+\author{Sebastian Castro}
+\date{2026-09-22}
+
+\begin{document}
+\maketitle
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Business Problem \& Research Question}
+
+\CommentTok{\#Business Problem: Marketing campaigns require time, staff, and money, but not }
+\CommentTok{\#every customer contacted will subscribe to the product being offered. }
+\CommentTok{\#Understanding which characteristics are associated with subscriptions can help}
+\CommentTok{\#a bank make more informed decisions when planning future campaigns.}
+
+\CommentTok{\#Research Question: Which customer and campaign characteristics are associated }
+\CommentTok{\#with subscribing to a term deposit?}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Variables Explanation}
+
+\CommentTok{\# bank client data:}
+\CommentTok{\#1 {-} age (numeric)}
+\CommentTok{\#2 {-} job : type of job (categorical: "admin.","unknown","unemployed",}
+\CommentTok{\#"management","housemaid","entrepreneur","student", "blue{-}collar",}
+\CommentTok{\#"self{-}employed","retired","technician","services") }
+\CommentTok{\#3 {-} marital : marital status (categorical: "married","divorced","single"; }
+\CommentTok{\#note: "divorced" means divorced or widowed)}
+\CommentTok{\#4 {-} education (categorical: "unknown","secondary","primary","tertiary")}
+\CommentTok{\#5 {-} default: has credit in default? (binary: "yes","no")}
+\CommentTok{\#6 {-} balance: average yearly balance, in euros (numeric) }
+\CommentTok{\#7 {-} housing: has housing loan? (binary: "yes","no")}
+\CommentTok{\#8 {-} loan: has personal loan? (binary: "yes","no")}
+\CommentTok{\# related with the last contact of the current campaign:}
+\CommentTok{\#9 {-} contact: contact communication type (categorical: "unknown","telephone",}
+\CommentTok{\#"cellular") }
+\CommentTok{\#10 {-} day: last contact day of the month (numeric)}
+\CommentTok{\#11 {-} month: last contact month of year (categorical: "jan", "feb", "mar", ..., }
+\CommentTok{\#"nov", "dec")}
+\CommentTok{\#12 {-} duration: last contact duration, in seconds (numeric)}
+\CommentTok{\# other attributes:}
+\CommentTok{\#13 {-} campaign: number of contacts performed during this campaign and for this }
+\CommentTok{\#client (numeric, includes last contact)}
+\CommentTok{\#14 {-} pdays: number of days that passed by after the client was last contacted }
+\CommentTok{\#from a previous campaign (numeric, {-}1 means client was not previously contacted)}
+\CommentTok{\#15 {-} previous: number of contacts performed before this campaign and for this }
+\CommentTok{\#client (numeric)}
+\CommentTok{\#16 {-} poutcome: outcome of the previous marketing campaign}
+\CommentTok{\#(categorical: "unknown","other","failure","success")}
+\CommentTok{\#Output variable (desired target):}
+\CommentTok{\#17 {-} y {-} has the client subscribed a term deposit? (binary: "yes","no")}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Data Collection and Understanding}
+
+\CommentTok{\#Dataset}
+\NormalTok{bank }\OtherTok{\textless{}{-}} \FunctionTok{read.csv}\NormalTok{(}\StringTok{"C:/Users/sebas/Downloads/bank+marketing/bank/bank{-}full.csv"}\NormalTok{,}
+                 \AttributeTok{sep =} \StringTok{";"}\NormalTok{, }\AttributeTok{header =} \ConstantTok{TRUE}\NormalTok{)}
+\FunctionTok{head}\NormalTok{(bank)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##   age          job marital education default balance housing loan contact day
+## 1  58   management married  tertiary      no    2143     yes   no unknown   5
+## 2  44   technician  single secondary      no      29     yes   no unknown   5
+## 3  33 entrepreneur married secondary      no       2     yes  yes unknown   5
+## 4  47  blue-collar married   unknown      no    1506     yes   no unknown   5
+## 5  33      unknown  single   unknown      no       1      no   no unknown   5
+## 6  35   management married  tertiary      no     231     yes   no unknown   5
+##   month duration campaign pdays previous poutcome  y
+## 1   may      261        1    -1        0  unknown no
+## 2   may      151        1    -1        0  unknown no
+## 3   may       76        1    -1        0  unknown no
+## 4   may       92        1    -1        0  unknown no
+## 5   may      198        1    -1        0  unknown no
+## 6   may      139        1    -1        0  unknown no
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Clear Column Names}
+\FunctionTok{colnames}\NormalTok{(bank) }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\StringTok{"age"}\NormalTok{, }\StringTok{"job"}\NormalTok{, }\StringTok{"marital\_status"}\NormalTok{, }\StringTok{"education"}\NormalTok{, }
+                    \StringTok{"credit\_default"}\NormalTok{, }\StringTok{"average\_yearly\_balance"}\NormalTok{, }\StringTok{"housing\_loan"}\NormalTok{,}
+                    \StringTok{"personal\_loan"}\NormalTok{, }\StringTok{"contact\_type"}\NormalTok{, }\StringTok{"last\_contact\_day"}\NormalTok{,}
+                    \StringTok{"last\_contact\_month"}\NormalTok{, }\StringTok{"last\_contact\_duration"}\NormalTok{,}
+                    \StringTok{"campaign\_contacts"}\NormalTok{, }\StringTok{"days\_since\_previous\_contact"}\NormalTok{,    }
+                    \StringTok{"previous\_campaign\_contacts"}\NormalTok{, }\StringTok{"previous\_campaign\_outcome"}\NormalTok{,}
+                    \StringTok{"subscribed"}\NormalTok{)}
+
+\CommentTok{\# Number of observations and variables}
+\FunctionTok{dim}\NormalTok{(bank)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## [1] 45211    17
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Column names}
+\FunctionTok{names}\NormalTok{(bank)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##  [1] "age"                         "job"                        
+##  [3] "marital_status"              "education"                  
+##  [5] "credit_default"              "average_yearly_balance"     
+##  [7] "housing_loan"                "personal_loan"              
+##  [9] "contact_type"                "last_contact_day"           
+## [11] "last_contact_month"          "last_contact_duration"      
+## [13] "campaign_contacts"           "days_since_previous_contact"
+## [15] "previous_campaign_contacts"  "previous_campaign_outcome"  
+## [17] "subscribed"
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Storage types and sample values}
+\FunctionTok{str}\NormalTok{(bank)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 'data.frame':    45211 obs. of  17 variables:
+##  $ age                        : int  58 44 33 47 33 35 28 42 58 43 ...
+##  $ job                        : chr  "management" "technician" "entrepreneur" "blue-collar" ...
+##  $ marital_status             : chr  "married" "single" "married" "married" ...
+##  $ education                  : chr  "tertiary" "secondary" "secondary" "unknown" ...
+##  $ credit_default             : chr  "no" "no" "no" "no" ...
+##  $ average_yearly_balance     : int  2143 29 2 1506 1 231 447 2 121 593 ...
+##  $ housing_loan               : chr  "yes" "yes" "yes" "yes" ...
+##  $ personal_loan              : chr  "no" "no" "yes" "no" ...
+##  $ contact_type               : chr  "unknown" "unknown" "unknown" "unknown" ...
+##  $ last_contact_day           : int  5 5 5 5 5 5 5 5 5 5 ...
+##  $ last_contact_month         : chr  "may" "may" "may" "may" ...
+##  $ last_contact_duration      : int  261 151 76 92 198 139 217 380 50 55 ...
+##  $ campaign_contacts          : int  1 1 1 1 1 1 1 1 1 1 ...
+##  $ days_since_previous_contact: int  -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 ...
+##  $ previous_campaign_contacts : int  0 0 0 0 0 0 0 0 0 0 ...
+##  $ previous_campaign_outcome  : chr  "unknown" "unknown" "unknown" "unknown" ...
+##  $ subscribed                 : chr  "no" "no" "no" "no" ...
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Preview the first six observations}
+\FunctionTok{head}\NormalTok{(bank)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##   age          job marital_status education credit_default
+## 1  58   management        married  tertiary             no
+## 2  44   technician         single secondary             no
+## 3  33 entrepreneur        married secondary             no
+## 4  47  blue-collar        married   unknown             no
+## 5  33      unknown         single   unknown             no
+## 6  35   management        married  tertiary             no
+##   average_yearly_balance housing_loan personal_loan contact_type
+## 1                   2143          yes            no      unknown
+## 2                     29          yes            no      unknown
+## 3                      2          yes           yes      unknown
+## 4                   1506          yes            no      unknown
+## 5                      1           no            no      unknown
+## 6                    231          yes            no      unknown
+##   last_contact_day last_contact_month last_contact_duration campaign_contacts
+## 1                5                may                   261                 1
+## 2                5                may                   151                 1
+## 3                5                may                    76                 1
+## 4                5                may                    92                 1
+## 5                5                may                   198                 1
+## 6                5                may                   139                 1
+##   days_since_previous_contact previous_campaign_contacts
+## 1                          -1                          0
+## 2                          -1                          0
+## 3                          -1                          0
+## 4                          -1                          0
+## 5                          -1                          0
+## 6                          -1                          0
+##   previous_campaign_outcome subscribed
+## 1                   unknown         no
+## 2                   unknown         no
+## 3                   unknown         no
+## 4                   unknown         no
+## 5                   unknown         no
+## 6                   unknown         no
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Number of customers in each outcome category}
+\FunctionTok{table}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{subscribed)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+##    no   yes 
+## 39922  5289
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Percentage in each outcome category}
+\FunctionTok{round}\NormalTok{(}\FunctionTok{prop.table}\NormalTok{(}\FunctionTok{table}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{subscribed)) }\SpecialCharTok{*} \DecValTok{100}\NormalTok{, }\DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+##   no  yes 
+## 88.3 11.7
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Check for missing values recognized by R}
+\FunctionTok{colSums}\NormalTok{(}\FunctionTok{is.na}\NormalTok{(bank))}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##                         age                         job 
+##                           0                           0 
+##              marital_status                   education 
+##                           0                           0 
+##              credit_default      average_yearly_balance 
+##                           0                           0 
+##                housing_loan               personal_loan 
+##                           0                           0 
+##                contact_type            last_contact_day 
+##                           0                           0 
+##          last_contact_month       last_contact_duration 
+##                           0                           0 
+##           campaign_contacts days_since_previous_contact 
+##                           0                           0 
+##  previous_campaign_contacts   previous_campaign_outcome 
+##                           0                           0 
+##                  subscribed 
+##                           0
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Count entries recorded as "unknown"}
+\FunctionTok{colSums}\NormalTok{(bank }\SpecialCharTok{==} \StringTok{"unknown"}\NormalTok{, }\AttributeTok{na.rm =} \ConstantTok{TRUE}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##                         age                         job 
+##                           0                         288 
+##              marital_status                   education 
+##                           0                        1857 
+##              credit_default      average_yearly_balance 
+##                           0                           0 
+##                housing_loan               personal_loan 
+##                           0                           0 
+##                contact_type            last_contact_day 
+##                       13020                           0 
+##          last_contact_month       last_contact_duration 
+##                           0                           0 
+##           campaign_contacts days_since_previous_contact 
+##                           0                           0 
+##  previous_campaign_contacts   previous_campaign_outcome 
+##                           0                       36959 
+##                  subscribed 
+##                           0
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\DocumentationTok{\#\#\# Handling Unknown Values}
+
+\CommentTok{\#I will keep observations with “unknown” values to avoid losing useful data or}
+\CommentTok{\#replacing missing information with guesses.}
+
+\CommentTok{\#Previous campaign outcome: Keep the original values. Most unknown outcomes }
+\CommentTok{\#reflect no previous campaign contact according to the data, so I will change }
+\CommentTok{\#the name of the response.}
+
+\CommentTok{\#Contact type: Keep “unknown” as a separate category. Comparisons will focus on}
+\CommentTok{\#known contact types.}
+
+\CommentTok{\#Education:Keep “unknown” as a separate category. Replacing it with the "mean" or}
+\CommentTok{\# "median" education level would assign information we do not know.}
+
+\CommentTok{\#Job: Keep “unknown” because the customer’s job is not known. Renaming it}
+\CommentTok{\#“other” would incorrectly suggest a known job outside the listed categories.}
+
+\CommentTok{\#Observations with unknown outcome with no previous contact}
+\FunctionTok{table}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{days\_since\_previous\_contact[bank}\SpecialCharTok{$}\NormalTok{previous\_campaign\_outcome }\SpecialCharTok{==} \StringTok{"unknown"}\NormalTok{] }\SpecialCharTok{==} \SpecialCharTok{{-}}\DecValTok{1}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## FALSE  TRUE 
+##     5 36954
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Replacing unknown when there is no previous contact}
+\NormalTok{bank}\SpecialCharTok{$}\NormalTok{previous\_campaign\_outcome[}
+\NormalTok{  bank}\SpecialCharTok{$}\NormalTok{previous\_campaign\_outcome }\SpecialCharTok{==} \StringTok{"unknown"} \SpecialCharTok{\&}
+\NormalTok{  bank}\SpecialCharTok{$}\NormalTok{days\_since\_previous\_contact }\SpecialCharTok{==} \SpecialCharTok{{-}}\DecValTok{1}\NormalTok{] }\OtherTok{\textless{}{-}} \StringTok{"not\_previously\_contacted"}
+
+\CommentTok{\#Check outcome}
+\FunctionTok{table}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{previous\_campaign\_outcome)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+##                  failure not_previously_contacted                    other 
+##                     4901                    36954                     1840 
+##                  success                  unknown 
+##                     1511                        5
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Remove rows where previous campaign outcome is still unknown}
+\NormalTok{bank }\OtherTok{\textless{}{-}}\NormalTok{ bank[bank}\SpecialCharTok{$}\NormalTok{previous\_campaign\_outcome }\SpecialCharTok{!=} \StringTok{"unknown"}\NormalTok{, ]}
+
+\CommentTok{\# Remove rows where job is unknown}
+\NormalTok{bank }\OtherTok{\textless{}{-}}\NormalTok{ bank[bank}\SpecialCharTok{$}\NormalTok{job }\SpecialCharTok{!=} \StringTok{"unknown"}\NormalTok{, ]}
+
+\CommentTok{\# Check the new rows and columns}
+\FunctionTok{dim}\NormalTok{(bank)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## [1] 44918    17
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Check new previous campaign outcome categories}
+\FunctionTok{table}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{previous\_campaign\_outcome)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+##                  failure not_previously_contacted                    other 
+##                     4881                    36699                     1838 
+##                  success 
+##                     1500
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Check remaining unknown values}
+\FunctionTok{colSums}\NormalTok{(bank }\SpecialCharTok{==} \StringTok{"unknown"}\NormalTok{, }\AttributeTok{na.rm =} \ConstantTok{TRUE}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##                         age                         job 
+##                           0                           0 
+##              marital_status                   education 
+##                           0                        1730 
+##              credit_default      average_yearly_balance 
+##                           0                           0 
+##                housing_loan               personal_loan 
+##                           0                           0 
+##                contact_type            last_contact_day 
+##                       12909                           0 
+##          last_contact_month       last_contact_duration 
+##                           0                           0 
+##           campaign_contacts days_since_previous_contact 
+##                           0                           0 
+##  previous_campaign_contacts   previous_campaign_outcome 
+##                           0                           0 
+##                  subscribed 
+##                           0
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Count completely identical rows}
+\FunctionTok{sum}\NormalTok{(}\FunctionTok{duplicated}\NormalTok{(bank))}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## [1] 0
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Review numerical ranges and summaries}
+\FunctionTok{summary}\NormalTok{(bank)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##       age               job          marital_status      education    
+##  Min.   :18.00   Length   :44918   Length   :44918   Length   :44918  
+##  1st Qu.:33.00   N.unique :   11   N.unique :    3   N.unique :    4  
+##  Median :39.00   N.blank  :    0   N.blank  :    0   N.blank  :    0  
+##  Mean   :40.89   Min.nchar:    6   Min.nchar:    6   Min.nchar:    7  
+##  3rd Qu.:48.00   Max.nchar:   13   Max.nchar:    8   Max.nchar:    9  
+##  Max.   :95.00                                                        
+##    credit_default  average_yearly_balance    housing_loan     personal_loan  
+##  Length   :44918   Min.   : -8019         Length   :44918   Length   :44918  
+##  N.unique :    2   1st Qu.:    72         N.unique :    2   N.unique :    2  
+##  N.blank  :    0   Median :   447         N.blank  :    0   N.blank  :    0  
+##  Min.nchar:    2   Mean   :  1360         Min.nchar:    2   Min.nchar:    2  
+##  Max.nchar:    3   3rd Qu.:  1421         Max.nchar:    3   Max.nchar:    3  
+##                    Max.   :102127                                            
+##     contact_type   last_contact_day last_contact_month last_contact_duration
+##  Length   :44918   Min.   : 1.00    Length   :44918    Min.   :   0.0       
+##  N.unique :    3   1st Qu.: 8.00    N.unique :   12    1st Qu.: 103.0       
+##  N.blank  :    0   Median :16.00    N.blank  :    0    Median : 180.0       
+##  Min.nchar:    7   Mean   :15.81    Min.nchar:    3    Mean   : 258.3       
+##  Max.nchar:    9   3rd Qu.:21.00    Max.nchar:    3    3rd Qu.: 319.0       
+##                    Max.   :31.00                       Max.   :4918.0       
+##  campaign_contacts days_since_previous_contact previous_campaign_contacts
+##  Min.   : 1.00     Min.   : -1.00              Min.   :  0.0000          
+##  1st Qu.: 1.00     1st Qu.: -1.00              1st Qu.:  0.0000          
+##  Median : 2.00     Median : -1.00              Median :  0.0000          
+##  Mean   : 2.76     Mean   : 40.29              Mean   :  0.5817          
+##  3rd Qu.: 3.00     3rd Qu.: -1.00              3rd Qu.:  0.0000          
+##  Max.   :63.00     Max.   :871.00              Max.   :275.0000          
+##  previous_campaign_outcome     subscribed   
+##  Length   :44918           Length   :44918  
+##  N.unique :    4           N.unique :    2  
+##  N.blank  :    0           N.blank  :    0  
+##  Min.nchar:    5           Min.nchar:    2  
+##  Max.nchar:   24           Max.nchar:    3  
+## 
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Convert categorical variables to factors}
+\NormalTok{bank}\SpecialCharTok{$}\NormalTok{job }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{job)}
+\NormalTok{bank}\SpecialCharTok{$}\NormalTok{marital\_status }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{marital\_status)}
+\NormalTok{bank}\SpecialCharTok{$}\NormalTok{education }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{education)}
+\NormalTok{bank}\SpecialCharTok{$}\NormalTok{credit\_default }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{credit\_default)}
+\NormalTok{bank}\SpecialCharTok{$}\NormalTok{housing\_loan }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{housing\_loan)}
+\NormalTok{bank}\SpecialCharTok{$}\NormalTok{personal\_loan }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{personal\_loan)}
+\NormalTok{bank}\SpecialCharTok{$}\NormalTok{contact\_type }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{contact\_type)}
+\NormalTok{bank}\SpecialCharTok{$}\NormalTok{last\_contact\_month }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{last\_contact\_month)}
+\NormalTok{bank}\SpecialCharTok{$}\NormalTok{previous\_campaign\_outcome }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{previous\_campaign\_outcome)}
+
+\CommentTok{\# Set "no" first and "yes" second for the outcome variable}
+\NormalTok{bank}\SpecialCharTok{$}\NormalTok{subscribed }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{subscribed, }\AttributeTok{levels =} \FunctionTok{c}\NormalTok{(}\StringTok{"no"}\NormalTok{, }\StringTok{"yes"}\NormalTok{))}
+
+\CommentTok{\# Confirm categorical variables now appear as Factor}
+\FunctionTok{str}\NormalTok{(bank)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 'data.frame':    44918 obs. of  17 variables:
+##  $ age                        : int  58 44 33 47 35 28 42 58 43 41 ...
+##  $ job                        : Factor w/ 11 levels "admin.","blue-collar",..: 5 10 3 2 5 5 3 6 10 1 ...
+##  $ marital_status             : Factor w/ 3 levels "divorced","married",..: 2 3 2 2 2 3 1 2 3 1 ...
+##  $ education                  : Factor w/ 4 levels "primary","secondary",..: 3 2 2 4 3 3 3 1 2 2 ...
+##  $ credit_default             : Factor w/ 2 levels "no","yes": 1 1 1 1 1 1 2 1 1 1 ...
+##  $ average_yearly_balance     : int  2143 29 2 1506 231 447 2 121 593 270 ...
+##  $ housing_loan               : Factor w/ 2 levels "no","yes": 2 2 2 2 2 2 2 2 2 2 ...
+##  $ personal_loan              : Factor w/ 2 levels "no","yes": 1 1 2 1 1 2 1 1 1 1 ...
+##  $ contact_type               : Factor w/ 3 levels "cellular","telephone",..: 3 3 3 3 3 3 3 3 3 3 ...
+##  $ last_contact_day           : int  5 5 5 5 5 5 5 5 5 5 ...
+##  $ last_contact_month         : Factor w/ 12 levels "apr","aug","dec",..: 9 9 9 9 9 9 9 9 9 9 ...
+##  $ last_contact_duration      : int  261 151 76 92 139 217 380 50 55 222 ...
+##  $ campaign_contacts          : int  1 1 1 1 1 1 1 1 1 1 ...
+##  $ days_since_previous_contact: int  -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 ...
+##  $ previous_campaign_contacts : int  0 0 0 0 0 0 0 0 0 0 ...
+##  $ previous_campaign_outcome  : Factor w/ 4 levels "failure","not_previously_contacted",..: 2 2 2 2 2 2 2 2 2 2 ...
+##  $ subscribed                 : Factor w/ 2 levels "no","yes": 1 1 1 1 1 1 1 1 1 1 ...
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Show category counts and numerical summaries}
+\FunctionTok{summary}\NormalTok{(bank)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##       age                 job        marital_status      education    
+##  Min.   :18.00   blue-collar:9732   divorced: 5190   primary  : 6800  
+##  1st Qu.:33.00   management :9456   married :27008   secondary:23128  
+##  Median :39.00   technician :7596   single  :12720   tertiary :13260  
+##  Mean   :40.89   admin.     :5170                    unknown  : 1730  
+##  3rd Qu.:48.00   services   :4154                                     
+##  Max.   :95.00   retired    :2263                                     
+##                  (Other)    :6547                                     
+##  credit_default average_yearly_balance housing_loan personal_loan
+##  no :44105      Min.   : -8019         no :19816    no :37680    
+##  yes:  813      1st Qu.:    72         yes:25102    yes: 7238    
+##                 Median :   447                                   
+##                 Mean   :  1360                                   
+##                 3rd Qu.:  1421                                   
+##                 Max.   :102127                                   
+##                                                                  
+##     contact_type   last_contact_day last_contact_month last_contact_duration
+##  cellular :29149   Min.   : 1.00    may    :13735      Min.   :   0.0       
+##  telephone: 2860   1st Qu.: 8.00    jul    : 6864      1st Qu.: 103.0       
+##  unknown  :12909   Median :16.00    aug    : 6183      Median : 180.0       
+##                    Mean   :15.81    jun    : 5250      Mean   : 258.3       
+##                    3rd Qu.:21.00    nov    : 3956      3rd Qu.: 319.0       
+##                    Max.   :31.00    apr    : 2925      Max.   :4918.0       
+##                                     (Other): 6005                           
+##  campaign_contacts days_since_previous_contact previous_campaign_contacts
+##  Min.   : 1.00     Min.   : -1.00              Min.   :  0.0000          
+##  1st Qu.: 1.00     1st Qu.: -1.00              1st Qu.:  0.0000          
+##  Median : 2.00     Median : -1.00              Median :  0.0000          
+##  Mean   : 2.76     Mean   : 40.29              Mean   :  0.5817          
+##  3rd Qu.: 3.00     3rd Qu.: -1.00              3rd Qu.:  0.0000          
+##  Max.   :63.00     Max.   :871.00              Max.   :275.0000          
+##                                                                          
+##             previous_campaign_outcome subscribed 
+##  failure                 : 4881       no :39665  
+##  not_previously_contacted:36699       yes: 5253  
+##  other                   : 1838                  
+##  success                 : 1500                  
+##                                                  
+##                                                  
+## 
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\DocumentationTok{\#\#\#Exploratory Data Analysis}
+
+\FunctionTok{library}\NormalTok{(ggplot2)}
+
+\CommentTok{\# Apply a simple theme to all plots}
+\FunctionTok{theme\_set}\NormalTok{(}\FunctionTok{theme\_minimal}\NormalTok{(}\AttributeTok{base\_size =} \DecValTok{12}\NormalTok{))}
+
+\CommentTok{\# Readable labels for subscription status}
+\NormalTok{subscription\_labels }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\StringTok{"no"} \OtherTok{=} \StringTok{"Did not subscribe"}\NormalTok{,}
+                         \StringTok{"yes"} \OtherTok{=} \StringTok{"Subscribed"}\NormalTok{)}
+
+\CommentTok{\# Readable labels for previous campaign outcomes}
+\NormalTok{previous\_labels }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\StringTok{"failure"} \OtherTok{=} \StringTok{"Failure"}\NormalTok{,}
+                     \StringTok{"not\_previously\_contacted"} \OtherTok{=} \StringTok{"No pre. cont."}\NormalTok{,}
+                     \StringTok{"other"} \OtherTok{=} \StringTok{"Other"}\NormalTok{,}
+                     \StringTok{"success"} \OtherTok{=} \StringTok{"Success"}\NormalTok{)}
+
+\CommentTok{\#Number of customers who Subscribed or did not Subscribed}
+
+\FunctionTok{ggplot}\NormalTok{(bank, }\FunctionTok{aes}\NormalTok{(}\AttributeTok{x =}\NormalTok{ subscribed, }\AttributeTok{fill =} \StringTok{"subscribed"}\NormalTok{)) }\SpecialCharTok{+}
+  \FunctionTok{geom\_bar}\NormalTok{() }\SpecialCharTok{+}
+  \FunctionTok{scale\_x\_discrete}\NormalTok{(}\AttributeTok{labels =}\NormalTok{ subscription\_labels) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Term Deposit Subscription Outcomes"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Subscription outcome"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Number of customers"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Exploratory Data Analysis-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Subscription counts filled by previous campaign outcomes}
+
+\FunctionTok{ggplot}\NormalTok{(bank, }\FunctionTok{aes}\NormalTok{(}\AttributeTok{x =}\NormalTok{ subscribed, }\AttributeTok{fill =}\NormalTok{ previous\_campaign\_outcome)) }\SpecialCharTok{+}
+  \FunctionTok{geom\_bar}\NormalTok{(}\AttributeTok{width =} \FloatTok{0.9}\NormalTok{, }\AttributeTok{position =} \FunctionTok{position\_dodge}\NormalTok{(}\AttributeTok{width =} \FloatTok{0.5}\NormalTok{), }\AttributeTok{alpha =} \FloatTok{0.7}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{scale\_x\_discrete}\NormalTok{(}\AttributeTok{labels =}\NormalTok{ subscription\_labels) }\SpecialCharTok{+}
+  \FunctionTok{scale\_fill\_discrete}\NormalTok{(}\AttributeTok{labels =}\NormalTok{ previous\_labels) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Subscription Outcomes by Previous Campaign Result"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Subscription outcome"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Number of customers"}\NormalTok{,}
+       \AttributeTok{fill =} \StringTok{"Previous campaign"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{theme}\NormalTok{(}\AttributeTok{legend.position =} \StringTok{"bottom"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Exploratory Data Analysis-2.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Subscription counts filled by personal loan status}
+
+\FunctionTok{ggplot}\NormalTok{(bank, }\FunctionTok{aes}\NormalTok{(}\AttributeTok{x =}\NormalTok{ subscribed, }\AttributeTok{fill =}\NormalTok{ personal\_loan)) }\SpecialCharTok{+}
+  \FunctionTok{geom\_bar}\NormalTok{(}\AttributeTok{width =} \FloatTok{0.9}\NormalTok{, }\AttributeTok{position =} \FunctionTok{position\_dodge}\NormalTok{(}\AttributeTok{width =} \FloatTok{0.5}\NormalTok{), }\AttributeTok{alpha =} \FloatTok{0.7}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{scale\_x\_discrete}\NormalTok{(}\AttributeTok{labels =}\NormalTok{ subscription\_labels) }\SpecialCharTok{+}
+  \FunctionTok{scale\_fill\_manual}\NormalTok{(}\AttributeTok{values =} \FunctionTok{c}\NormalTok{(}\StringTok{"no"} \OtherTok{=} \StringTok{"red"}\NormalTok{, }\StringTok{"yes"} \OtherTok{=} \StringTok{"green"}\NormalTok{),}
+                    \AttributeTok{labels =} \FunctionTok{c}\NormalTok{(}\StringTok{"no"} \OtherTok{=} \StringTok{"No"}\NormalTok{, }\StringTok{"yes"} \OtherTok{=} \StringTok{"Yes"}\NormalTok{)) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Subscription Outcomes by Personal Loan Status"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Subscription outcome"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Number of customers"}\NormalTok{,}
+       \AttributeTok{fill =} \StringTok{"Has personal loan?"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Exploratory Data Analysis-3.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Subscription counts filled by housing loan status}
+
+\FunctionTok{ggplot}\NormalTok{(bank, }\FunctionTok{aes}\NormalTok{(}\AttributeTok{x =}\NormalTok{ subscribed, }\AttributeTok{fill =}\NormalTok{ housing\_loan)) }\SpecialCharTok{+}
+  \FunctionTok{geom\_bar}\NormalTok{(}\AttributeTok{width =} \FloatTok{0.9}\NormalTok{, }\AttributeTok{position =} \FunctionTok{position\_dodge}\NormalTok{(}\AttributeTok{width =} \FloatTok{0.5}\NormalTok{), }\AttributeTok{alpha =} \FloatTok{0.7}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{scale\_x\_discrete}\NormalTok{(}\AttributeTok{labels =}\NormalTok{ subscription\_labels) }\SpecialCharTok{+}
+  \FunctionTok{scale\_fill\_manual}\NormalTok{(}\AttributeTok{values =} \FunctionTok{c}\NormalTok{(}\StringTok{"no"} \OtherTok{=} \StringTok{"red"}\NormalTok{, }\StringTok{"yes"} \OtherTok{=} \StringTok{"green"}\NormalTok{),}
+                    \AttributeTok{labels =} \FunctionTok{c}\NormalTok{(}\StringTok{"no"} \OtherTok{=} \StringTok{"No"}\NormalTok{, }\StringTok{"yes"} \OtherTok{=} \StringTok{"Yes"}\NormalTok{)) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Subscription Outcomes by Housing Loan Status"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Subscription outcome"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Number of customers"}\NormalTok{,}
+       \AttributeTok{fill =} \StringTok{"Has housing loan?"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Exploratory Data Analysis-4.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Subscription count filled by account balance}
+
+\CommentTok{\# Create balance groups for visualization}
+\NormalTok{bank}\SpecialCharTok{$}\NormalTok{balance\_group }\OtherTok{\textless{}{-}} \FunctionTok{cut}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{average\_yearly\_balance,}
+                          \AttributeTok{breaks =} \FunctionTok{c}\NormalTok{(}\SpecialCharTok{{-}}\ConstantTok{Inf}\NormalTok{, }\DecValTok{0}\NormalTok{, }\DecValTok{1000}\NormalTok{, }\DecValTok{5000}\NormalTok{, }\ConstantTok{Inf}\NormalTok{),}
+                          \AttributeTok{labels =} \FunctionTok{c}\NormalTok{(}\StringTok{"0 or less"}\NormalTok{, }\StringTok{"1–1,000"}\NormalTok{, }\StringTok{"1,001–5,000"}\NormalTok{, }\StringTok{"Above 5,000"}\NormalTok{))}
+
+\FunctionTok{ggplot}\NormalTok{(bank, }\FunctionTok{aes}\NormalTok{(}\AttributeTok{x =}\NormalTok{ subscribed, }\AttributeTok{fill =}\NormalTok{ balance\_group)) }\SpecialCharTok{+}
+  \FunctionTok{geom\_bar}\NormalTok{(}\AttributeTok{width =} \FloatTok{0.9}\NormalTok{, }\AttributeTok{position =} \FunctionTok{position\_dodge}\NormalTok{(}\AttributeTok{width =} \FloatTok{0.5}\NormalTok{), }\AttributeTok{alpha =} \FloatTok{0.7}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{scale\_x\_discrete}\NormalTok{(}\AttributeTok{labels =}\NormalTok{ subscription\_labels) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Subscription Outcomes by Account Balance"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Subscription outcome"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Number of customers"}\NormalTok{,}
+       \AttributeTok{fill =} \StringTok{"Average yearly}\SpecialCharTok{\textbackslash{}n}\StringTok{balance (euros)"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Exploratory Data Analysis-5.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Subscription count filled by credit default status}
+
+\FunctionTok{ggplot}\NormalTok{(bank, }\FunctionTok{aes}\NormalTok{(}\AttributeTok{x =}\NormalTok{ subscribed, }\AttributeTok{fill =}\NormalTok{ credit\_default)) }\SpecialCharTok{+}
+  \FunctionTok{geom\_bar}\NormalTok{(}\AttributeTok{width =} \FloatTok{0.9}\NormalTok{, }\AttributeTok{position =} \FunctionTok{position\_dodge}\NormalTok{(}\AttributeTok{width =} \FloatTok{0.5}\NormalTok{), }\AttributeTok{alpha =} \FloatTok{0.7}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{scale\_x\_discrete}\NormalTok{(}\AttributeTok{labels =}\NormalTok{ subscription\_labels) }\SpecialCharTok{+}
+  \FunctionTok{scale\_fill\_manual}\NormalTok{(}\AttributeTok{values =} \FunctionTok{c}\NormalTok{(}\StringTok{"no"} \OtherTok{=} \StringTok{"red"}\NormalTok{, }\StringTok{"yes"} \OtherTok{=} \StringTok{"green"}\NormalTok{),}
+                    \AttributeTok{labels =} \FunctionTok{c}\NormalTok{(}\StringTok{"no"} \OtherTok{=} \StringTok{"No"}\NormalTok{, }\StringTok{"yes"} \OtherTok{=} \StringTok{"Yes"}\NormalTok{)) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Subscription Outcomes by Credit Default Status"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Subscription outcome"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Number of customers"}\NormalTok{,}
+       \AttributeTok{fill =} \StringTok{"Has credit}\SpecialCharTok{\textbackslash{}n}\StringTok{in default?"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Exploratory Data Analysis-6.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Number of Customers in each previous campaign category}
+
+\FunctionTok{ggplot}\NormalTok{(bank, }\FunctionTok{aes}\NormalTok{(}\AttributeTok{x =}\NormalTok{ previous\_campaign\_outcome, }\AttributeTok{fill =}\NormalTok{ previous\_campaign\_outcome)) }\SpecialCharTok{+}
+  \FunctionTok{geom\_bar}\NormalTok{(}\AttributeTok{width =} \FloatTok{0.9}\NormalTok{, }\AttributeTok{position =} \FunctionTok{position\_dodge}\NormalTok{(}\AttributeTok{width =} \FloatTok{0.5}\NormalTok{), }\AttributeTok{alpha =} \FloatTok{0.7}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{scale\_x\_discrete}\NormalTok{(}\AttributeTok{labels =}\NormalTok{ previous\_labels) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Previous Campaign Outcomes"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Previous campaign outcome"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Number of customers"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Exploratory Data Analysis-7.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Subscription Rate by Job}
+
+\CommentTok{\# Calculate subscription rate within each job}
+\NormalTok{job\_rates }\OtherTok{\textless{}{-}} \FunctionTok{aggregate}\NormalTok{(subscribed }\SpecialCharTok{==} \StringTok{"yes"} \SpecialCharTok{\textasciitilde{}}\NormalTok{ job, }\AttributeTok{data =}\NormalTok{ bank, }\AttributeTok{FUN =}\NormalTok{ mean)}
+
+\FunctionTok{names}\NormalTok{(job\_rates) }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\StringTok{"job"}\NormalTok{, }\StringTok{"subscription\_rate"}\NormalTok{)}
+
+\FunctionTok{ggplot}\NormalTok{(job\_rates, }\FunctionTok{aes}\NormalTok{(}\AttributeTok{x =} \FunctionTok{reorder}\NormalTok{(job, }\SpecialCharTok{{-}}\NormalTok{subscription\_rate), }\AttributeTok{y =}\NormalTok{ subscription\_rate, }\AttributeTok{fill =}\NormalTok{ job)) }\SpecialCharTok{+}
+  \FunctionTok{geom\_col}\NormalTok{() }\SpecialCharTok{+}
+  \FunctionTok{scale\_y\_continuous}\NormalTok{(}\AttributeTok{labels =}\NormalTok{ scales}\SpecialCharTok{::}\FunctionTok{label\_percent}\NormalTok{()) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Term Deposit Subscription Rate by Job"}\NormalTok{,}
+       \AttributeTok{subtitle =} \StringTok{"Percentage who subscribed within each job category"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Job category"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Subscription rate"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{theme}\NormalTok{(}\AttributeTok{axis.text.x =} \FunctionTok{element\_text}\NormalTok{(}\AttributeTok{angle =} \DecValTok{45}\NormalTok{, }\AttributeTok{hjust =} \DecValTok{1}\NormalTok{))}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Exploratory Data Analysis-8.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Balance vs Subscribed}
+\FunctionTok{ggplot}\NormalTok{(bank, }\FunctionTok{aes}\NormalTok{(}\AttributeTok{x =}\NormalTok{ subscribed, }\AttributeTok{y =}\NormalTok{ average\_yearly\_balance, }\AttributeTok{fill =}\NormalTok{ subscribed)) }\SpecialCharTok{+}
+  \FunctionTok{geom\_boxplot}\NormalTok{(}\AttributeTok{outlier.alpha =} \FloatTok{0.15}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{coord\_cartesian}\NormalTok{(}\AttributeTok{ylim =} \FunctionTok{c}\NormalTok{(}\SpecialCharTok{{-}}\DecValTok{2000}\NormalTok{, }\DecValTok{5000}\NormalTok{)) }\SpecialCharTok{+}
+  \FunctionTok{scale\_x\_discrete}\NormalTok{(}\AttributeTok{labels =}\NormalTok{ subscription\_labels) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Account Balance by Subscription Outcome"}\NormalTok{,}
+       \AttributeTok{subtitle =} \StringTok{"Zoomed view: {-}2,000 to 5,000 euros"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Subscription outcome"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Average yearly balance (euros)"}\NormalTok{,}
+       \AttributeTok{caption =} \StringTok{"Balances outside the displayed range remain in the calculations."}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Exploratory Data Analysis-9.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Customer Age Distirbution}
+\FunctionTok{ggplot}\NormalTok{(bank, }\FunctionTok{aes}\NormalTok{(}\AttributeTok{x =}\NormalTok{ age, }\AttributeTok{fill =}\NormalTok{ subscribed)) }\SpecialCharTok{+}
+  \FunctionTok{geom\_histogram}\NormalTok{(}\AttributeTok{binwidth =} \DecValTok{5}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Age Distribution of Customers"}\NormalTok{,}
+       \AttributeTok{subtitle =} \StringTok{"Each bar covers five years"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Age (years)"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Number of customers"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Exploratory Data Analysis-10.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Logistic Regression Univariable}
+
+\CommentTok{\#Libraries}
+\FunctionTok{library}\NormalTok{(sjPlot)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## Attaching package: 'sjPlot'
+\end{verbatim}
+
+\begin{verbatim}
+## The following object is masked from 'package:ggplot2':
+## 
+##     set_theme
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{library}\NormalTok{(ggplot2)}
+
+\CommentTok{\#Labels}
+\NormalTok{previous\_labels }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}
+  \StringTok{"failure"} \OtherTok{=} \StringTok{"Failure"}\NormalTok{,}
+  \StringTok{"not\_previously\_contacted"} \OtherTok{=} \StringTok{"No previous}\SpecialCharTok{\textbackslash{}n}\StringTok{contact"}\NormalTok{,}
+  \StringTok{"other"} \OtherTok{=} \StringTok{"Other"}\NormalTok{,}
+  \StringTok{"success"} \OtherTok{=} \StringTok{"Success"}\NormalTok{)}
+
+\CommentTok{\#If age is associated with probability of subscription}
+
+\NormalTok{log\_mod\_age }\OtherTok{\textless{}{-}} \FunctionTok{glm}\NormalTok{(subscribed }\SpecialCharTok{\textasciitilde{}}\NormalTok{ age, }\AttributeTok{data =}\NormalTok{ bank, }\AttributeTok{family =} \StringTok{"binomial"}\NormalTok{)}
+
+\FunctionTok{summary}\NormalTok{(log\_mod\_age)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## Call:
+## glm(formula = subscribed ~ age, family = "binomial", data = bank)
+## 
+## Coefficients:
+##              Estimate Std. Error z value Pr(>|z|)    
+## (Intercept) -2.322553   0.058290 -39.845  < 2e-16 ***
+## age          0.007301   0.001358   5.375 7.65e-08 ***
+## ---
+## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+## 
+## (Dispersion parameter for binomial family taken to be 1)
+## 
+##     Null deviance: 32413  on 44917  degrees of freedom
+## Residual deviance: 32384  on 44916  degrees of freedom
+## AIC: 32388
+## 
+## Number of Fisher Scoring iterations: 4
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_age, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"age"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Predicted Subscription Probability by Age"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Age (years)"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## Data were 'prettified'. Consider using `terms="age [all]"` to get smooth
+##   plots.
+\end{verbatim}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Univariable-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#If housing loan is associated with probability of subscription}
+
+\NormalTok{log\_mod\_housing }\OtherTok{\textless{}{-}} \FunctionTok{glm}\NormalTok{(subscribed }\SpecialCharTok{\textasciitilde{}}\NormalTok{ housing\_loan, }\AttributeTok{data =}\NormalTok{ bank, }\AttributeTok{family =} \StringTok{"binomial"}\NormalTok{)}
+
+\FunctionTok{summary}\NormalTok{(log\_mod\_housing)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## Call:
+## glm(formula = subscribed ~ housing_loan, family = "binomial", 
+##     data = bank)
+## 
+## Coefficients:
+##                 Estimate Std. Error z value Pr(>|z|)    
+## (Intercept)     -1.60279    0.01902  -84.27   <2e-16 ***
+## housing_loanyes -0.88151    0.03037  -29.02   <2e-16 ***
+## ---
+## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+## 
+## (Dispersion parameter for binomial family taken to be 1)
+## 
+##     Null deviance: 32413  on 44917  degrees of freedom
+## Residual deviance: 31536  on 44916  degrees of freedom
+## AIC: 31540
+## 
+## Number of Fisher Scoring iterations: 5
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_housing, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"housing\_loan"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Predicted Subscription Probability by Housing Loan Status"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Has a housing loan?"}\NormalTok{, }\AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Univariable-2.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#How subscription probability differ across job categories}
+
+\NormalTok{log\_mod\_job }\OtherTok{\textless{}{-}} \FunctionTok{glm}\NormalTok{(subscribed }\SpecialCharTok{\textasciitilde{}}\NormalTok{ job, }\AttributeTok{data =}\NormalTok{ bank, }\AttributeTok{family =} \StringTok{"binomial"}\NormalTok{)}
+
+\FunctionTok{summary}\NormalTok{(log\_mod\_job)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## Call:
+## glm(formula = subscribed ~ job, family = "binomial", data = bank)
+## 
+## Coefficients:
+##                  Estimate Std. Error z value Pr(>|z|)    
+## (Intercept)      -1.97496    0.04252 -46.453  < 2e-16 ***
+## jobblue-collar   -0.57024    0.05771  -9.881  < 2e-16 ***
+## jobentrepreneur  -0.43103    0.10330  -4.173 3.01e-05 ***
+## jobhousemaid     -0.36455    0.10893  -3.347 0.000818 ***
+## jobmanagement     0.13946    0.05195   2.685 0.007262 ** 
+## jobretired        0.75290    0.06574  11.453  < 2e-16 ***
+## jobself-employed -0.03243    0.08873  -0.365 0.714790    
+## jobservices      -0.35304    0.06915  -5.105 3.30e-07 ***
+## jobstudent        1.06389    0.08378  12.698  < 2e-16 ***
+## jobtechnician    -0.10982    0.05609  -1.958 0.050234 .  
+## jobunemployed     0.27926    0.08756   3.189 0.001426 ** 
+## ---
+## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+## 
+## (Dispersion parameter for binomial family taken to be 1)
+## 
+##     Null deviance: 32413  on 44917  degrees of freedom
+## Residual deviance: 31667  on 44907  degrees of freedom
+## AIC: 31689
+## 
+## Number of Fisher Scoring iterations: 5
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_job, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"job"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Predicted Subscription Probability by Job"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Job category"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{theme}\NormalTok{(}\AttributeTok{axis.text.x =} \FunctionTok{element\_text}\NormalTok{(}\AttributeTok{angle =} \DecValTok{45}\NormalTok{, }\AttributeTok{hjust =} \DecValTok{1}\NormalTok{))}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Univariable-3.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Is previous campaign history associated with probability of subscribe?}
+
+\NormalTok{log\_mod\_previous }\OtherTok{\textless{}{-}} \FunctionTok{glm}\NormalTok{(subscribed }\SpecialCharTok{\textasciitilde{}}\NormalTok{ previous\_campaign\_outcome, }\AttributeTok{data =}\NormalTok{ bank, }\AttributeTok{family =} \StringTok{"binomial"}\NormalTok{)}
+
+\FunctionTok{summary}\NormalTok{(log\_mod\_previous)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## Call:
+## glm(formula = subscribed ~ previous_campaign_outcome, family = "binomial", 
+##     data = bank)
+## 
+## Coefficients:
+##                                                   Estimate Std. Error z value
+## (Intercept)                                       -1.94240    0.04322 -44.939
+## previous_campaign_outcomenot_previously_contacted -0.35042    0.04685  -7.479
+## previous_campaign_outcomeother                     0.33166    0.07609   4.359
+## previous_campaign_outcomesuccess                   2.54391    0.06916  36.782
+##                                                   Pr(>|z|)    
+## (Intercept)                                        < 2e-16 ***
+## previous_campaign_outcomenot_previously_contacted 7.49e-14 ***
+## previous_campaign_outcomeother                    1.31e-05 ***
+## previous_campaign_outcomesuccess                   < 2e-16 ***
+## ---
+## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+## 
+## (Dispersion parameter for binomial family taken to be 1)
+## 
+##     Null deviance: 32413  on 44917  degrees of freedom
+## Residual deviance: 29786  on 44914  degrees of freedom
+## AIC: 29794
+## 
+## Number of Fisher Scoring iterations: 5
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_previous, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"previous\_campaign\_outcome"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{scale\_x\_continuous}\NormalTok{(}\AttributeTok{breaks =} \DecValTok{1}\SpecialCharTok{:}\DecValTok{4}\NormalTok{, }\AttributeTok{labels =} \FunctionTok{unname}\NormalTok{(previous\_labels[}
+\NormalTok{    log\_mod\_previous}\SpecialCharTok{$}\NormalTok{xlevels}\SpecialCharTok{$}\NormalTok{previous\_campaign\_outcome])) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Predicted Subscription Probability by Campaign History"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Previous campaign outcome"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## Scale for x is already present.
+## Adding another scale for x, which will replace the existing scale.
+\end{verbatim}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Univariable-4.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Personal loan vs Probability of Subscribe}
+
+\NormalTok{log\_mod\_loan }\OtherTok{\textless{}{-}} \FunctionTok{glm}\NormalTok{(subscribed }\SpecialCharTok{\textasciitilde{}}\NormalTok{ personal\_loan, }\AttributeTok{data =}\NormalTok{ bank, }\AttributeTok{family =} \StringTok{"binomial"}\NormalTok{)}
+
+\FunctionTok{summary}\NormalTok{(log\_mod\_loan)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## Call:
+## glm(formula = subscribed ~ personal_loan, family = "binomial", 
+##     data = bank)
+## 
+## Coefficients:
+##                  Estimate Std. Error z value Pr(>|z|)    
+## (Intercept)      -1.93095    0.01549 -124.66   <2e-16 ***
+## personal_loanyes -0.71152    0.04967  -14.32   <2e-16 ***
+## ---
+## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+## 
+## (Dispersion parameter for binomial family taken to be 1)
+## 
+##     Null deviance: 32413  on 44917  degrees of freedom
+## Residual deviance: 32171  on 44916  degrees of freedom
+## AIC: 32175
+## 
+## Number of Fisher Scoring iterations: 5
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_loan, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"personal\_loan"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Subscription Probability by Personal Loan Status"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Has a personal loan?"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Univariable-5.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Balance vs Probability of Subscribe}
+
+\NormalTok{log\_mod\_balance }\OtherTok{\textless{}{-}} \FunctionTok{glm}\NormalTok{(subscribed }\SpecialCharTok{\textasciitilde{}}\NormalTok{ average\_yearly\_balance, }\AttributeTok{data =}\NormalTok{ bank,}\AttributeTok{family =} \StringTok{"binomial"}\NormalTok{)}
+
+\FunctionTok{summary}\NormalTok{(log\_mod\_balance)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## Call:
+## glm(formula = subscribed ~ average_yearly_balance, family = "binomial", 
+##     data = bank)
+## 
+## Coefficients:
+##                          Estimate Std. Error z value Pr(>|z|)    
+## (Intercept)            -2.081e+00  1.599e-02 -130.12   <2e-16 ***
+## average_yearly_balance  3.952e-05  3.850e-06   10.27   <2e-16 ***
+## ---
+## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+## 
+## (Dispersion parameter for binomial family taken to be 1)
+## 
+##     Null deviance: 32413  on 44917  degrees of freedom
+## Residual deviance: 32314  on 44916  degrees of freedom
+## AIC: 32318
+## 
+## Number of Fisher Scoring iterations: 4
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_balance, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"average\_yearly\_balance"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Subscription Probability by Account Balance"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Average yearly balance (euros)"}\NormalTok{,}\AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## Data were 'prettified'. Consider using `terms="average_yearly_balance
+##   [all]"` to get smooth plots.
+\end{verbatim}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Univariable-6.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Credit Default vs Probability of Subscribe}
+\NormalTok{log\_mod\_default }\OtherTok{\textless{}{-}} \FunctionTok{glm}\NormalTok{(subscribed }\SpecialCharTok{\textasciitilde{}}\NormalTok{ credit\_default, }\AttributeTok{data =}\NormalTok{ bank, }\AttributeTok{family =} \StringTok{"binomial"}\NormalTok{)}
+
+\FunctionTok{summary}\NormalTok{(log\_mod\_default)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## Call:
+## glm(formula = subscribed ~ credit_default, family = "binomial", 
+##     data = bank)
+## 
+## Coefficients:
+##                   Estimate Std. Error  z value Pr(>|z|)    
+## (Intercept)       -2.01225    0.01476 -136.294  < 2e-16 ***
+## credit_defaultyes -0.67114    0.14409   -4.658  3.2e-06 ***
+## ---
+## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+## 
+## (Dispersion parameter for binomial family taken to be 1)
+## 
+##     Null deviance: 32413  on 44917  degrees of freedom
+## Residual deviance: 32386  on 44916  degrees of freedom
+## AIC: 32390
+## 
+## Number of Fisher Scoring iterations: 5
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_default, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"credit\_default"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Subscription Probability by Credit Default Status"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Has credit in default?"}\NormalTok{,}\AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Univariable-7.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Logistic Regression Multivariable}
+
+\CommentTok{\#Age \& Job vs Probability of Subscribing}
+\NormalTok{log\_mod\_profile }\OtherTok{\textless{}{-}} \FunctionTok{glm}\NormalTok{(subscribed }\SpecialCharTok{\textasciitilde{}}\NormalTok{ age }\SpecialCharTok{+}\NormalTok{ job, }\AttributeTok{data =}\NormalTok{ bank, }\AttributeTok{family =} \StringTok{"binomial"}\NormalTok{)}
+
+\FunctionTok{summary}\NormalTok{(log\_mod\_profile)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## Call:
+## glm(formula = subscribed ~ age + job, family = "binomial", data = bank)
+## 
+## Coefficients:
+##                   Estimate Std. Error z value Pr(>|z|)    
+## (Intercept)      -2.044676   0.076596 -26.694  < 2e-16 ***
+## age               0.001772   0.001617   1.096 0.273153    
+## jobblue-collar   -0.571573   0.057727  -9.901  < 2e-16 ***
+## jobentrepreneur  -0.436170   0.103407  -4.218 2.46e-05 ***
+## jobhousemaid     -0.377204   0.109547  -3.443 0.000575 ***
+## jobmanagement     0.137418   0.051985   2.643 0.008207 ** 
+## jobretired        0.713361   0.074979   9.514  < 2e-16 ***
+## jobself-employed -0.034545   0.088756  -0.389 0.697117    
+## jobservices      -0.352065   0.069157  -5.091 3.57e-07 ***
+## jobstudent        1.086566   0.086322  12.587  < 2e-16 ***
+## jobtechnician    -0.109857   0.056091  -1.959 0.050164 .  
+## jobunemployed     0.276300   0.087601   3.154 0.001610 ** 
+## ---
+## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+## 
+## (Dispersion parameter for binomial family taken to be 1)
+## 
+##     Null deviance: 32413  on 44917  degrees of freedom
+## Residual deviance: 31665  on 44906  degrees of freedom
+## AIC: 31689
+## 
+## Number of Fisher Scoring iterations: 5
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_profile, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"job"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Subscription Probability by Job, Adjusted for Age"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Job category"}\NormalTok{,}\AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{theme}\NormalTok{(}\AttributeTok{axis.text.x =} \FunctionTok{element\_text}\NormalTok{(}\AttributeTok{angle =} \DecValTok{45}\NormalTok{, }\AttributeTok{hjust =} \DecValTok{1}\NormalTok{))}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Multivariable-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Financial Variables vs Probability of Subscribe}
+
+\NormalTok{log\_mod\_financial }\OtherTok{\textless{}{-}} \FunctionTok{glm}\NormalTok{(subscribed }\SpecialCharTok{\textasciitilde{}}\NormalTok{ age }\SpecialCharTok{+}\NormalTok{ average\_yearly\_balance }\SpecialCharTok{+} 
+\NormalTok{                         housing\_loan }\SpecialCharTok{+}\NormalTok{ personal\_loan, }\AttributeTok{data =}\NormalTok{ bank,}
+                         \AttributeTok{family =} \StringTok{"binomial"}\NormalTok{)}
+
+\FunctionTok{summary}\NormalTok{(log\_mod\_financial)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## Call:
+## glm(formula = subscribed ~ age + average_yearly_balance + housing_loan + 
+##     personal_loan, family = "binomial", data = bank)
+## 
+## Coefficients:
+##                          Estimate Std. Error z value Pr(>|z|)    
+## (Intercept)            -1.524e+00  6.162e-02 -24.735  < 2e-16 ***
+## age                    -1.153e-03  1.360e-03  -0.848    0.396    
+## average_yearly_balance  2.796e-05  3.910e-06   7.153 8.52e-13 ***
+## housing_loanyes        -8.608e-01  3.095e-02 -27.811  < 2e-16 ***
+## personal_loanyes       -6.536e-01  5.011e-02 -13.043  < 2e-16 ***
+## ---
+## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+## 
+## (Dispersion parameter for binomial family taken to be 1)
+## 
+##     Null deviance: 32413  on 44917  degrees of freedom
+## Residual deviance: 31275  on 44913  degrees of freedom
+## AIC: 31285
+## 
+## Number of Fisher Scoring iterations: 5
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_financial, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"housing\_loan"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Housing Loan Status: Adjusted Subscription Probability"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Has a housing loan?"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Multivariable-2.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_financial, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \FunctionTok{c}\NormalTok{(}\StringTok{"age"}\NormalTok{, }\StringTok{"housing\_loan"}\NormalTok{)) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Predicted Subscription Probability by Age and Housing Loan"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Age (years)"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{,}
+       \AttributeTok{color =} \StringTok{"Has housing loan?"}\NormalTok{,}
+       \AttributeTok{fill =} \StringTok{"Has housing loan?"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## Data were 'prettified'. Consider using `terms="age [all]"` to get smooth
+##   plots.
+\end{verbatim}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Multivariable-3.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Adding Previous Campaign Outcome}
+
+\NormalTok{log\_mod\_combined }\OtherTok{\textless{}{-}} \FunctionTok{glm}\NormalTok{(subscribed }\SpecialCharTok{\textasciitilde{}}\NormalTok{ age }\SpecialCharTok{+}\NormalTok{ average\_yearly\_balance }\SpecialCharTok{+}
+\NormalTok{                          housing\_loan }\SpecialCharTok{+}\NormalTok{ personal\_loan }\SpecialCharTok{+}\NormalTok{ previous\_campaign\_outcome,}
+                        \AttributeTok{data =}\NormalTok{ bank, }\AttributeTok{family =} \StringTok{"binomial"}\NormalTok{)}
+
+\FunctionTok{summary}\NormalTok{(log\_mod\_combined)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## Call:
+## glm(formula = subscribed ~ age + average_yearly_balance + housing_loan + 
+##     personal_loan + previous_campaign_outcome, family = "binomial", 
+##     data = bank)
+## 
+## Coefficients:
+##                                                     Estimate Std. Error z value
+## (Intercept)                                       -1.278e+00  7.769e-02 -16.453
+## age                                               -2.672e-03  1.418e-03  -1.884
+## average_yearly_balance                             2.458e-05  4.144e-06   5.932
+## housing_loanyes                                   -8.182e-01  3.261e-02 -25.094
+## personal_loanyes                                  -5.298e-01  5.120e-02 -10.349
+## previous_campaign_outcomenot_previously_contacted -4.915e-01  4.781e-02 -10.279
+## previous_campaign_outcomeother                     2.781e-01  7.723e-02   3.601
+## previous_campaign_outcomesuccess                   2.254e+00  7.078e-02  31.839
+##                                                   Pr(>|z|)    
+## (Intercept)                                        < 2e-16 ***
+## age                                               0.059554 .  
+## average_yearly_balance                               3e-09 ***
+## housing_loanyes                                    < 2e-16 ***
+## personal_loanyes                                   < 2e-16 ***
+## previous_campaign_outcomenot_previously_contacted  < 2e-16 ***
+## previous_campaign_outcomeother                    0.000317 ***
+## previous_campaign_outcomesuccess                   < 2e-16 ***
+## ---
+## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+## 
+## (Dispersion parameter for binomial family taken to be 1)
+## 
+##     Null deviance: 32413  on 44917  degrees of freedom
+## Residual deviance: 28929  on 44910  degrees of freedom
+## AIC: 28945
+## 
+## Number of Fisher Scoring iterations: 5
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_combined, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"previous\_campaign\_outcome"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{scale\_x\_continuous}\NormalTok{(}\AttributeTok{breaks =} \DecValTok{1}\SpecialCharTok{:}\DecValTok{4}\NormalTok{, }\AttributeTok{labels =} \FunctionTok{unname}\NormalTok{(previous\_labels[}
+\NormalTok{    log\_mod\_combined}\SpecialCharTok{$}\NormalTok{xlevels}\SpecialCharTok{$}\NormalTok{previous\_campaign\_outcome])) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Campaign History: Adjusted Subscription Probability"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Previous campaign outcome"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## Scale for x is already present.
+## Adding another scale for x, which will replace the existing scale.
+\end{verbatim}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Multivariable-4.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#All Uni{-}Variables vs Proability of subscribe}
+
+\NormalTok{log\_mod\_full }\OtherTok{\textless{}{-}} \FunctionTok{glm}\NormalTok{(subscribed }\SpecialCharTok{\textasciitilde{}}\NormalTok{ age }\SpecialCharTok{+}\NormalTok{ job }\SpecialCharTok{+}\NormalTok{ average\_yearly\_balance }\SpecialCharTok{+} 
+\NormalTok{                      housing\_loan }\SpecialCharTok{+}\NormalTok{ personal\_loan }\SpecialCharTok{+}\NormalTok{ credit\_default }\SpecialCharTok{+}
+\NormalTok{                      previous\_campaign\_outcome, }\AttributeTok{data =}\NormalTok{ bank, }\AttributeTok{family =} \StringTok{"binomial"}\NormalTok{)}
+
+\FunctionTok{summary}\NormalTok{(log\_mod\_full)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## Call:
+## glm(formula = subscribed ~ age + job + average_yearly_balance + 
+##     housing_loan + personal_loan + credit_default + previous_campaign_outcome, 
+##     family = "binomial", data = bank)
+## 
+## Coefficients:
+##                                                     Estimate Std. Error z value
+## (Intercept)                                       -1.122e+00  9.497e-02 -11.811
+## age                                               -6.578e-03  1.710e-03  -3.847
+## jobblue-collar                                    -3.753e-01  6.069e-02  -6.183
+## jobentrepreneur                                   -2.900e-01  1.075e-01  -2.699
+## jobhousemaid                                      -4.548e-01  1.147e-01  -3.965
+## jobmanagement                                      3.596e-02  5.555e-02   0.647
+## jobretired                                         5.409e-01  8.115e-02   6.665
+## jobself-employed                                  -1.175e-01  9.422e-02  -1.247
+## jobservices                                       -2.243e-01  7.261e-02  -3.089
+## jobstudent                                         5.630e-01  9.462e-02   5.950
+## jobtechnician                                     -1.322e-01  5.947e-02  -2.224
+## jobunemployed                                      1.092e-01  9.426e-02   1.158
+## average_yearly_balance                             2.231e-05  4.202e-06   5.308
+## housing_loanyes                                   -7.170e-01  3.369e-02 -21.283
+## personal_loanyes                                  -4.823e-01  5.161e-02  -9.346
+## credit_defaultyes                                 -2.885e-01  1.462e-01  -1.973
+## previous_campaign_outcomenot_previously_contacted -4.544e-01  4.809e-02  -9.448
+## previous_campaign_outcomeother                     2.658e-01  7.782e-02   3.416
+## previous_campaign_outcomesuccess                   2.228e+00  7.128e-02  31.251
+##                                                   Pr(>|z|)    
+## (Intercept)                                        < 2e-16 ***
+## age                                               0.000119 ***
+## jobblue-collar                                    6.27e-10 ***
+## jobentrepreneur                                   0.006963 ** 
+## jobhousemaid                                      7.33e-05 ***
+## jobmanagement                                     0.517427    
+## jobretired                                        2.65e-11 ***
+## jobself-employed                                  0.212328    
+## jobservices                                       0.002009 ** 
+## jobstudent                                        2.68e-09 ***
+## jobtechnician                                     0.026177 *  
+## jobunemployed                                     0.246753    
+## average_yearly_balance                            1.11e-07 ***
+## housing_loanyes                                    < 2e-16 ***
+## personal_loanyes                                   < 2e-16 ***
+## credit_defaultyes                                 0.048441 *  
+## previous_campaign_outcomenot_previously_contacted  < 2e-16 ***
+## previous_campaign_outcomeother                    0.000636 ***
+## previous_campaign_outcomesuccess                   < 2e-16 ***
+## ---
+## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+## 
+## (Dispersion parameter for binomial family taken to be 1)
+## 
+##     Null deviance: 32413  on 44917  degrees of freedom
+## Residual deviance: 28665  on 44899  degrees of freedom
+## AIC: 28703
+## 
+## Number of Fisher Scoring iterations: 5
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Importance of Previous Outcome}
+
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_full, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"previous\_campaign\_outcome"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{scale\_x\_continuous}\NormalTok{(}\AttributeTok{breaks =} \DecValTok{1}\SpecialCharTok{:}\DecValTok{4}\NormalTok{, }\AttributeTok{labels =} \FunctionTok{unname}\NormalTok{(previous\_labels[}
+\NormalTok{    log\_mod\_full}\SpecialCharTok{$}\NormalTok{xlevels}\SpecialCharTok{$}\NormalTok{previous\_campaign\_outcome])) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Campaign History: Full Model"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Previous campaign outcome"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## Scale for x is already present.
+## Adding another scale for x, which will replace the existing scale.
+\end{verbatim}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Multivariable-5.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Importance of Job}
+
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_full, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"job"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Job Category: Full Model"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Job category"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{theme}\NormalTok{(}\AttributeTok{axis.text.x =} \FunctionTok{element\_text}\NormalTok{(}\AttributeTok{angle =} \DecValTok{45}\NormalTok{, }\AttributeTok{hjust =} \DecValTok{1}\NormalTok{))}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Multivariable-6.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Importance of Credit Default}
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_full, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"credit\_default"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Credit Default: Full Model"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Has credit in default?"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Multivariable-7.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Importance of Personal Loans}
+
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_full, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"personal\_loan"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Personal Loans: Full Model"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Has a personal loan?"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Multivariable-8.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Importance of House Loans}
+
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_full, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"housing\_loan"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Housing Loans: Full Model"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Has a housing loan?"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Multivariable-9.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Importance of Average Balance}
+
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_full, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"average\_yearly\_balance [{-}2000:5000 by=100]"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Account Balance: Full Model"}\NormalTok{,}
+       \AttributeTok{subtitle =} \StringTok{"Predictions shown for balances from {-}2,000 to 5,000 euros"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Average yearly balance (euros)"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Multivariable-10.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Importance of Age}
+
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_full, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \StringTok{"age [all]"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Age: Full Model"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Age (years)"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Multivariable-11.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Importance of Age within each Job}
+
+\FunctionTok{plot\_model}\NormalTok{(log\_mod\_full, }\AttributeTok{type =} \StringTok{"pred"}\NormalTok{, }\AttributeTok{terms =} \FunctionTok{c}\NormalTok{(}\StringTok{"age [all]"}\NormalTok{, }\StringTok{"job"}\NormalTok{), }\AttributeTok{colors =} \StringTok{"Set3"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{facet\_wrap}\NormalTok{(}\SpecialCharTok{\textasciitilde{}}\NormalTok{group, }\AttributeTok{ncol =} \DecValTok{3}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{labs}\NormalTok{(}\AttributeTok{title =} \StringTok{"Age and Subscription Probability Within Each Job"}\NormalTok{,}
+       \AttributeTok{x =} \StringTok{"Age (years)"}\NormalTok{,}
+       \AttributeTok{y =} \StringTok{"Probability of subscribing"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{theme}\NormalTok{(}\AttributeTok{legend.position =} \StringTok{"none"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{Project-Marketing-Banking_files/figure-latex/Logistic Regression Multivariable-12.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Average percentage of No Previously Contacted who subscribe}
+
+\FunctionTok{predict}\NormalTok{(log\_mod\_full, }\AttributeTok{newdata =} \FunctionTok{data.frame}\NormalTok{(}\AttributeTok{age =} \FunctionTok{mean}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{age),}
+        \AttributeTok{average\_yearly\_balance =} \FunctionTok{mean}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{average\_yearly\_balance),}
+        \AttributeTok{job =} \StringTok{"admin."}\NormalTok{, }\AttributeTok{housing\_loan =} \StringTok{"no"}\NormalTok{, }\AttributeTok{personal\_loan =} \StringTok{"no"}\NormalTok{,}
+        \AttributeTok{credit\_default =} \StringTok{"no"}\NormalTok{,}
+        \AttributeTok{previous\_campaign\_outcome =} \StringTok{"not\_previously\_contacted"}\NormalTok{),}
+        \AttributeTok{type =} \StringTok{"response"}\NormalTok{) }\SpecialCharTok{*} \DecValTok{100}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##        1 
+## 14.00655
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Average percentage of Success who subscribe}
+
+\FunctionTok{predict}\NormalTok{(log\_mod\_full, }\AttributeTok{newdata =} \FunctionTok{data.frame}\NormalTok{(}\AttributeTok{age =} \FunctionTok{mean}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{age),}
+        \AttributeTok{average\_yearly\_balance =} \FunctionTok{mean}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{average\_yearly\_balance),}
+        \AttributeTok{job =} \StringTok{"admin."}\NormalTok{, }\AttributeTok{housing\_loan =} \StringTok{"no"}\NormalTok{, }\AttributeTok{personal\_loan =} \StringTok{"no"}\NormalTok{,}
+        \AttributeTok{credit\_default =} \StringTok{"no"}\NormalTok{,}
+        \AttributeTok{previous\_campaign\_outcome =} \StringTok{"success"}\NormalTok{),}
+        \AttributeTok{type =} \StringTok{"response"}\NormalTok{) }\SpecialCharTok{*} \DecValTok{100}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##        1 
+## 70.41601
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Average percentage of Failure who subscribe}
+
+\FunctionTok{predict}\NormalTok{(log\_mod\_full, }\AttributeTok{newdata =} \FunctionTok{data.frame}\NormalTok{(}\AttributeTok{age =} \FunctionTok{mean}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{age),}
+        \AttributeTok{average\_yearly\_balance =} \FunctionTok{mean}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{average\_yearly\_balance),}
+        \AttributeTok{job =} \StringTok{"admin."}\NormalTok{, }\AttributeTok{housing\_loan =} \StringTok{"no"}\NormalTok{, }\AttributeTok{personal\_loan =} \StringTok{"no"}\NormalTok{,}
+        \AttributeTok{credit\_default =} \StringTok{"no"}\NormalTok{,}
+        \AttributeTok{previous\_campaign\_outcome =} \StringTok{"failure"}\NormalTok{),}
+        \AttributeTok{type =} \StringTok{"response"}\NormalTok{) }\SpecialCharTok{*} \DecValTok{100}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##        1 
+## 20.41802
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#Average percentage of Other who subscribe}
+
+\FunctionTok{predict}\NormalTok{(log\_mod\_full, }\AttributeTok{newdata =} \FunctionTok{data.frame}\NormalTok{(}\AttributeTok{age =} \FunctionTok{mean}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{age),}
+        \AttributeTok{average\_yearly\_balance =} \FunctionTok{mean}\NormalTok{(bank}\SpecialCharTok{$}\NormalTok{average\_yearly\_balance),}
+        \AttributeTok{job =} \StringTok{"admin."}\NormalTok{, }\AttributeTok{housing\_loan =} \StringTok{"no"}\NormalTok{, }\AttributeTok{personal\_loan =} \StringTok{"no"}\NormalTok{,}
+        \AttributeTok{credit\_default =} \StringTok{"no"}\NormalTok{,}
+        \AttributeTok{previous\_campaign\_outcome =} \StringTok{"other"}\NormalTok{),}
+        \AttributeTok{type =} \StringTok{"response"}\NormalTok{) }\SpecialCharTok{*} \DecValTok{100}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##        1 
+## 25.07611
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\DocumentationTok{\#\# Insights \& Recommendations}
+
+\DocumentationTok{\#\#\# Main Findings}
+
+\CommentTok{\#The full model had the lowest AIC (approximately 28,881), making it the best}
+\CommentTok{\#model among those tested based on fit and complexity.}
+
+\CommentTok{\#After accounting for the other variables:}
+
+\CommentTok{\#* Customers with previous campaign success had a higher estimated probability}
+\CommentTok{\#of subscribing than those with previous failure.}
+
+\CommentTok{\#* Customers with housing or personal loans had a lower estimated probability}
+\CommentTok{\#of subscribing.}
+
+\CommentTok{\#* Students and retired customers had a higher estimated probability than}
+\CommentTok{\#customers in administrative jobs.}
+
+\CommentTok{\#* Higher balances were associated with a small increase in subscription}
+\CommentTok{\#probability.}
+
+\CommentTok{\#* The age relationship changed across models, so age alone does not tell the}
+\CommentTok{\#full story.}
+
+\CommentTok{\#* The evidence for credit default was weaker than for campaign history and}
+\CommentTok{\#loan status.}
+
+\DocumentationTok{\#\#\# Recommendations}
+
+\CommentTok{\#* Test follow{-}up campaigns for customers with previous successful outcomes.}
+
+\CommentTok{\#* Consider both several customer characteristics together and only}
+\CommentTok{\#a few or individual characteristics when planning campaigns.}
+
+\CommentTok{\#* Track campaign costs and deposit amounts to assess profitability.}
+
+\DocumentationTok{\#\#\# Limitations}
+
+\CommentTok{\#These results show relationships, not cause and effect. The data comes from}
+\CommentTok{\#one Portuguese bank during 2008–2010. Although the full model had the lowest}
+\CommentTok{\#AIC, it still needs testing on new data before being used for future campaigns.}
+\end{Highlighting}
+\end{Shaded}
+
+
+\end{document}

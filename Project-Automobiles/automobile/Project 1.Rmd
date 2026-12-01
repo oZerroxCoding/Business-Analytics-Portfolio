@@ -1,0 +1,312 @@
+---
+title: "BZAN6351 Project"
+author: "Sebastian Castro"
+date: "2026-09-22"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, libraries}
+
+library(data.table)
+library(ggplot2)
+library(naniar)
+```
+
+```{r setup, Data}
+
+#Setup Data
+
+Automobiles <- fread("imports-85.data", header = FALSE, na.strings = "?")
+
+names(Automobiles) <- c(
+  "symboling",
+  "normalized_losses",
+  "make",
+  "fuel_type",
+  "aspiration",
+  "num_doors",
+  "body_style",
+  "drive_wheels",
+  "engine_location",
+  "wheel_base",
+  "length",
+  "width",
+  "height",
+  "curb_weight",
+  "engine_type",
+  "num_cylinders",
+  "engine_size",
+  "fuel_system",
+  "bore",
+  "stroke",
+  "compression_ratio",
+  "horsepower",
+  "peak_rpm",
+  "city_mpg",
+  "highway_mpg",
+  "price")
+
+head(Automobiles)
+
+# Check number of observations
+nrow(Automobiles)
+
+#Missing Values
+any_na(Automobiles)
+n_miss(Automobiles)
+prop_miss(Automobiles)
+
+#Missing Values by Variables
+miss_var_summary(Automobiles)
+```
+
+```{r, Cleaning Data}
+
+#Cleaning Data
+
+#Eliminate rows without price info
+Automobiles_Clean <- Automobiles[!is.na(price)]
+
+# Check number of observations
+nrow(Automobiles_Clean)
+
+# Verify there are no missing prices
+sum(is.na(Automobiles_Clean$price))
+
+miss_var_summary(Automobiles_Clean)
+
+# Eliminate observations with small amounts of missing data
+Automobiles_Clean_1 <- Automobiles_Clean[!is.na(bore)]
+Automobiles_Clean_2 <- Automobiles_Clean_1[!is.na(stroke)]
+Automobiles_Clean_3 <- Automobiles_Clean_2[!is.na(horsepower)]
+Automobiles_Clean_4 <- Automobiles_Clean_3[!is.na(peak_rpm)]
+Automobiles_Clean_5 <- Automobiles_Clean_4[!is.na(num_doors)]
+
+miss_var_summary(Automobiles_Clean_5)
+
+# Check number of observations
+nrow(Automobiles_Clean_5)
+
+#We now have 94.1% of the original data set
+#Dropping only 6% to eliminate observations with missing values is good
+#If we drop the observations without normalize_losses, we would lose 17.6% of 
+#the remaining dataset, so we need to take another approach.
+#My decision will be exclude this variable from the regression.
+
+# Remove variable with substantial missing data
+Final_Automobiles <- copy(Automobiles_Clean_5)
+Final_Automobiles[, normalized_losses := NULL]
+
+# Verify final dataset
+miss_var_summary(Final_Automobiles)
+nrow(Final_Automobiles)
+
+#Check for Duplicates
+sum(duplicated(Final_Automobiles))
+
+#Convert to factor
+Final_Automobiles$num_doors <- as.factor(Final_Automobiles$num_doors)
+Final_Automobiles$make <- as.factor(Final_Automobiles$make)
+Final_Automobiles$fuel_type <- as.factor(Final_Automobiles$fuel_type)
+Final_Automobiles$aspiration <- as.factor(Final_Automobiles$aspiration)
+Final_Automobiles$body_style <- as.factor(Final_Automobiles$body_style)
+Final_Automobiles$drive_wheels <- as.factor(Final_Automobiles$drive_wheels)
+Final_Automobiles$engine_location <- as.factor(Final_Automobiles$engine_location)
+Final_Automobiles$engine_type <- as.factor(Final_Automobiles$engine_type)
+Final_Automobiles$num_cylinders <- as.factor(Final_Automobiles$num_cylinders)
+Final_Automobiles$fuel_system <- as.factor(Final_Automobiles$fuel_system)
+
+str(Final_Automobiles)
+```
+
+```{r, EDA}
+
+#Exploratory Data Analysis
+
+#Distribution of Price
+ggplot(Final_Automobiles, aes(x = price)) +
+  geom_histogram(bins = 20) +
+  labs(title = "Distribution of Automobile Prices",
+       x = "Price",
+       y = "Count")
+
+#Engine vs Price
+ggplot(Final_Automobiles, aes(x = engine_size, y = price)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(title = "Engine Size vs. Automobile Price",
+       x = "Engine Size",
+       y = "Price")
+
+#Horsepower vs Price
+ggplot(Final_Automobiles, aes(x = horsepower, y = price)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(title = "Horsepower vs. Automobile Price",
+       x = "Horsepower",
+       y = "Price")
+
+#Weight vs Price
+ggplot(Final_Automobiles, aes(x = curb_weight, y = price)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(title = "Curb Weight vs. Automobile Price",
+       x = "Curb Weight",
+       y = "Price")
+
+#Highway MPG vs Price
+ggplot(Final_Automobiles, aes(x = highway_mpg, y = price)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(title = "Highway MPG vs. Automobile Price",
+       x = "Highway MPG",
+       y = "Price")
+
+#Drive Wheels vs Price
+ggplot(Final_Automobiles, aes(x = drive_wheels, y = price, fill = drive_wheels)) +
+  geom_boxplot() +
+  labs(title = "Automobile Price by Drive Type",
+       x = "Drive Type",
+       y = "Price")
+
+ggplot(Final_Automobiles,aes(x = reorder(make, price, FUN = median),
+                             y = price,
+                             fill = make)) +
+  geom_boxplot(show.legend = FALSE) +
+  coord_flip() +
+  labs(title = "Automobile Price by Manufacturer",
+       x = "Manufacturer",
+       y = "Price")
+```
+
+```{r, Simple Regression}
+
+#Simple Regression
+
+Model_1 <- lm(price ~ engine_size, data = Final_Automobiles)
+
+summary(Model_1)
+
+Model_2 <- lm(price ~ horsepower, data = Final_Automobiles)
+
+summary(Model_2)
+
+Model_3 <- lm(price ~ curb_weight, data = Final_Automobiles)
+
+summary(Model_3)
+
+Model_4 <- lm(price ~ highway_mpg, data = Final_Automobiles)
+
+summary(Model_4)
+
+Model_5 <- lm(price ~ city_mpg, data = Final_Automobiles)
+
+summary(Model_5)
+
+Model_6 <- lm(price ~ width, data = Final_Automobiles)
+
+summary(Model_6)
+
+Model_7 <- lm(price ~ length, data = Final_Automobiles)
+
+summary(Model_7)
+
+Model_8 <- lm(price ~ wheel_base, data = Final_Automobiles)
+
+summary(Model_8)
+```
+
+```{r, Multiple Linear Regression}
+
+#Multiple Linear Regression
+
+#Variables used in Simple Regression/common sense
+
+Multi_Model_1 <- lm(price ~ engine_size + horsepower + curb_weight + highway_mpg + city_mpg + width + length + wheel_base, data = Final_Automobiles)
+
+summary(Multi_Model_1)
+
+#All Variables
+
+Multi_Model_2 <- lm(price ~ ., data = Final_Automobiles)
+
+summary(Multi_Model_2)
+
+#Only Numeric/One Coefficient
+
+Model_Numeric <- lm(price ~ symboling + wheel_base + length + width + height +
+                      curb_weight + engine_size + bore + stroke + 
+                      compression_ratio + horsepower + peak_rpm + city_mpg + 
+                      highway_mpg, data = Final_Automobiles)
+
+summary(Model_Numeric)
+
+```
+
+```{r, Regression with Dummy Variables}
+
+#Regression with Dummy Variables
+
+# Make
+Model_Make <- lm(price ~ make, data = Final_Automobiles)
+
+summary(Model_Make)
+
+# Body Style
+Model_BodyStyle <- lm(price ~ body_style, data = Final_Automobiles)
+
+summary(Model_BodyStyle)
+
+# Drive Wheels
+Model_DriveWheels <- lm(price ~ drive_wheels, data = Final_Automobiles)
+
+summary(Model_DriveWheels)
+
+# Engine Type
+Model_EngineType <- lm(price ~ engine_type, data = Final_Automobiles)
+
+summary(Model_EngineType)
+
+# Number of Cylinders
+Model_Cylinders <- lm(price ~ num_cylinders, data = Final_Automobiles)
+
+summary(Model_Cylinders)
+
+# Fuel System
+Model_FuelSystem <- lm(price ~ fuel_system, data = Final_Automobiles)
+
+summary(Model_FuelSystem)
+
+```
+
+```{r, Correlation}
+
+#Correlation
+
+Numeric_Variables <- Final_Automobiles[, .(wheel_base, length, width, height, 
+                                           curb_weight, engine_size, bore, 
+                                           stroke, compression_ratio, horsepower, 
+                                           peak_rpm, city_mpg, highway_mpg)]
+
+round(cor(Numeric_Variables), 2)
+
+```
+
+```{r, Final Model and Diagnostics}
+
+Final_Model <- lm(price ~ engine_size + width + stroke + compression_ratio + 
+                  peak_rpm + num_cylinders, data = Final_Automobiles)
+
+summary(Final_Model)
+
+```
+
+```{r, Diagnostics}
+
+par(mfrow = c(2, 2))
+plot(Final_Model)
+par(mfrow = c(1, 1))
+
+```

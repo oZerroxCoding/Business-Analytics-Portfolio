@@ -1,0 +1,492 @@
+---
+title: "Clustering Homework"
+author: "Sebastian Castro"
+date: "2026-11-12"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r, Define Objectives}
+
+#Define Objectives
+
+#Business Problem: A wholesale distributor sells food and household products to
+#hundreds of business customers. Since each customer is different, the distributor
+#needs to figure out the different groups or segments of customers to match their
+#needs.
+
+#Business Questions:
+#1. Do customers fall into natural groups based on how much they spend on each
+#product category?
+
+#2. How many segments are worth using, and how do we decide?
+
+#3. What does each segment buy, how many customers does it have, and how much
+#of the total spending does it represent?
+
+#The main objective is to grow sales and serve customers efficiently.
+#We can achieve that by creating customer segments and then target each segment
+#adequately. For example, offer different discounts,account management, or improve
+#delivery services.
+```
+
+```{r, Data Collection & Understanding}
+
+#Data Collection & Understanding
+
+#Variables Explanation
+# Annual spending (monetary units) on each product category:
+#1 - Fresh: fresh products
+#2 - Milk: milk products
+#3 - Grocery: grocery products
+#4 - Frozen: frozen products
+#5 - Detergents_Paper: detergents and paper products
+#6 - Delicassen (spelled "Delicassen" in the file): delicatessen products
+     #(Ex, meats, cheese, prepared foods)
+# Customer information:
+#7 - Channel: 1 = Horeca (Hotel/Restaurant/Cafe), 2 = Retail
+#8 - Region: 1 = Lisbon, 2 = Oporto, 3 = Other region
+
+library(ggplot2)
+library(dplyr)
+library(purrr)
+library(tidyr)
+library(cluster)
+```
+
+```{r, Data Cleaning & Preparation}
+
+#Data Cleaning & Preparation
+
+#Dataset
+wholesale <- read.csv("C:/Users/sebas/OneDrive/Desktop/Projects/Project Wholesales Clustering/wholesale+customers/Wholesale customers data.csv", header = TRUE)
+
+#Clear column names
+colnames(wholesale) <- c("channel", "region", "fresh", "milk", "grocery",
+                         "frozen", "detergents_paper", "delicatessen")
+
+# Number of observations and variables
+dim(wholesale)
+
+# Storage types and sample values
+str(wholesale)
+
+# Preview the first six observations
+head(wholesale)
+
+# Number of customers in each channel (1 = Horeca, 2 = Retail)
+table(wholesale$channel)
+
+# Number of customers in each region (1 = Lisbon, 2 = Oporto, 3 = Other)
+table(wholesale$region)
+
+# Check for missing values
+sum(is.na(wholesale))
+
+# Count completely identical rows
+sum(duplicated(wholesale))
+
+#Handling missing values and duplicates
+#There are no missing values and no duplicated rows, so no rows need to be
+#removed or imputed.
+
+# Review numerical ranges and summaries
+summary(wholesale)
+
+#Turning the numeric codes into labeled categories
+wholesale$channel_name <- factor(wholesale$channel, levels = c(1, 2),
+                                 labels = c("Horeca", "Retail"))
+wholesale$region_name <- factor(wholesale$region, levels = c(1, 2, 3),
+                                labels = c("Lisbon", "Oporto", "Other"))
+
+table(wholesale$channel_name)
+table(wholesale$region_name)
+
+#Clustering variables: the six spending categories
+spend_vars <- c("fresh", "milk", "grocery", "frozen", "detergents_paper",
+                "delicatessen")
+spend <- wholesale[, spend_vars]
+
+#Checking for outliers: compare the mean with the median and the maximum
+round(apply(spend, 2, function(x) c(mean = mean(x), median = median(x),
+                                    sd = sd(x), max = max(x))))
+
+#Handling outliers
+#Based on the previous result, we can tell there are some customers who spend way
+#more than others. We know this because the mean is well above the median and the
+#maximum is many times the average. However, the purpose of segmentation is to
+#separate these different types of customers, so I will keep them in the data.
+
+#Scaling the data
+scaled_spend <- as.data.frame(scale(spend))
+
+# Verify: every variable now has a mean of 0 and a standard deviation of 1
+round(colMeans(scaled_spend), 3)
+round(apply(scaled_spend, 2, sd), 3)
+```
+
+```{r, Exploratory Data Analysis (EDA)}
+
+#Exploratory Data Analysis (EDA)
+
+#Setup
+
+# Apply a simple theme to all plots
+theme_set(theme_minimal(base_size = 12))
+
+# Same colors for the sales channel in every plot
+channel_colors <- c("Horeca" = "grey", "Retail" = "steelblue")
+
+# Total yearly spending of each customer (used in the EDA and in the results)
+wholesale$total_spend <- rowSums(spend)
+
+
+#Distribution of spending in each category
+spend_long <- pivot_longer(spend, cols = everything(),
+                           names_to = "category", values_to = "spend")
+
+ggplot(spend_long, aes(x = spend)) +
+  geom_histogram(bins = 30, fill = "steelblue") +
+  facet_wrap(~ category, scales = "free") +
+  labs(title = "Distribution of Annual Spending by Category",
+       x = "Annual spending (monetary units)",
+       y = "Number of customers")
+
+
+#Outliers in each category (log scale so that all six categories can be compared)
+ggplot(spend_long, aes(x = category, y = spend)) +
+  geom_boxplot(fill = "steelblue", outlier.alpha = 0.3) +
+  scale_y_log10(labels = scales::label_comma()) +
+  labs(title = "Spending by Category (Log Scale)",
+       subtitle = "Dots are customers with unusually high or low spending",
+       x = "Product category",
+       y = "Annual spending (log scale)") +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+
+
+#Share of total spending by category
+category_totals <- colSums(spend)
+category_share <- data.frame(category = names(category_totals),
+                             share = category_totals / sum(category_totals))
+
+ggplot(category_share, aes(x = reorder(category, -share), y = share)) +
+  geom_col(fill = "steelblue") +
+  geom_text(aes(label = scales::percent(share, accuracy = 0.1)), vjust = -0.4) +
+  scale_y_continuous(labels = scales::label_percent(), limits = c(0, 0.45)) +
+  labs(title = "Share of Total Spending by Category",
+       x = "Product category",
+       y = "Share of total spending") +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+
+
+#Do categories move together? Correlation between spending categories
+cor_matrix <- round(cor(spend), 2)
+cor_matrix
+
+cor_df <- as.data.frame(as.table(cor_matrix))
+
+ggplot(cor_df, aes(x = Var1, y = Var2, fill = Freq)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = Freq)) +
+  scale_fill_gradient2(low = "firebrick", mid = "white", high = "steelblue",
+                       midpoint = 0, limits = c(-1, 1)) +
+  labs(title = "Correlation Between Spending Categories",
+       x = NULL,
+       y = NULL,
+       fill = "Correlation") +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+```
+
+```{r, Data Modeling & Analysis}
+
+#Data Modeling & Analysis
+
+#Testing distance between first 3 customers
+round(dist(scaled_spend[1:3, ]), 2)
+
+#Seed
+set.seed(42)
+
+# Total within-cluster sum of squares for k = 1 to 10
+tot_withinss <- map_dbl(1:10, function(k){
+  model <- kmeans(x = scaled_spend, centers = k)
+  model$tot.withinss})
+
+# Data frame containing both k and tot_withinss
+elbow_df <- data.frame(k = 1:10, tot_withinss = tot_withinss)
+
+round(elbow_df)
+
+# Plot the elbow plot
+ggplot(elbow_df, aes(x = k, y = tot_withinss)) +
+  geom_line() +
+  geom_point() +
+  scale_x_continuous(breaks = 1:10) +
+  labs(title = "Elbow Plot",
+       subtitle = "Look for the point where the drop in the line starts to level off",
+       x = "k (number of clusters)",
+       y = "Total within-cluster sum of squares")
+
+
+#Average silhouette width for k = 2 to 10.
+#Values close to 1 mean customers fit well in their cluster and values close
+#to 0 mean customers sit between two clusters.
+sil_width <- map_dbl(2:10, function(k){
+  model <- pam(x = scaled_spend, k = k)
+  model$silinfo$avg.width})
+
+# Data frame containing both k and sil_width
+sil_df <- data.frame(k = 2:10, sil_width = sil_width)
+
+round(sil_df, 3)
+
+# Plot the relationship between k and sil_width
+ggplot(sil_df, aes(x = k, y = sil_width)) +
+  geom_line() +
+  geom_point() +
+  scale_x_continuous(breaks = 2:10) +
+  labs(title = "Average Silhouette Width by Number of Clusters",
+       x = "k (number of clusters)",
+       y = "Average silhouette width")
+
+#k with the highest average silhouette width
+k_sil_best <- sil_df$k[which.max(sil_df$sil_width)]
+k_sil_best
+
+#Silhouette plots for the two candidates: k = 2 and k = 3
+pam_k2 <- pam(scaled_spend, k = 2)
+plot(silhouette(pam_k2), main = "Silhouette Plot: k = 2")
+
+pam_k3 <- pam(scaled_spend, k = 3)
+plot(silhouette(pam_k3), main = "Silhouette Plot: k = 3")
+
+
+#What do different values of k actually do to the customers?
+#Cluster sizes (largest to smallest) for k = 2 to 5
+set.seed(42)
+for (k in 2:5) {
+  model <- kmeans(scaled_spend, centers = k)
+  cat("k =", k, "-> cluster sizes:", sort(model$size, decreasing = TRUE), "\n")}
+
+#Choosing the final k
+#The decision for k in this problem is between 2 and 3. If we try to choose based
+#on the elbow plot, we don't see a big bend on it but rather we see how it gradually
+#bends. If we try to choose based on the silhouette, a k of 2 seems to be more adequate
+#since it has a bigger score which usually means a better structure. However, when
+#we look at how a different k affects the cluster sizes, k = 3 seems to divide better
+#the large segment of customer, and still give us 3 groups with a good amount of customers
+#to work with. Plus, havig only 2 groups could oversimplify the decisions
+#for each segment in a real life scenario, while having 3 groups it would allow us
+#to target each segment more specifically and tailored.
+#For these reasons, I will prefer to choose k = 3 rather than k = 2.
+k_final <- 3
+
+
+#Build the final K-means model with k = 3 on the scaled data
+set.seed(42)
+model_customers <- kmeans(scaled_spend, centers = k_final)
+
+# Extract the vector of cluster assignments from the model
+clust_customers <- model_customers$cluster
+
+# Append the cluster assignments to the customer spending
+segment_customers <- mutate(spend, cluster = clust_customers)
+
+#K-means numbers its clusters at random, so I relabel them from the lowest to
+#the highest average total spending. Segment 1 is then always the lowest
+#spending segment and Segment 3 the highest, which keeps the report readable.
+avg_total <- tapply(rowSums(spend), clust_customers, mean)
+new_label <- rank(avg_total)
+segment_customers$cluster <- as.numeric(new_label[clust_customers])
+
+# Calculate the size of each cluster
+count(segment_customers, cluster)
+
+#Share of the variation explained by the clusters (between-cluster sum of
+#squares divided by total sum of squares)
+round(model_customers$betweenss / model_customers$totss, 3)
+
+#Average silhouette width for k = 3 (from the pam analysis above)
+round(sil_df$sil_width[sil_df$k == k_final], 3)
+
+# Calculate the mean for each category in each cluster
+cluster_profile <- segment_customers %>%
+  group_by(cluster) %>%
+  summarise_all(list(mean))
+
+cluster_profile <- as.data.frame(cluster_profile)
+round(cluster_profile)
+
+#Total spending of each customer, and the size and weight of each segment
+segment_customers$total_spend <- rowSums(segment_customers[, spend_vars])
+
+segment_summary <- segment_customers %>%
+  group_by(cluster) %>%
+  summarise(customers = n(),
+            avg_total_spend = mean(total_spend),
+            spend_sum = sum(total_spend)) %>%
+  mutate(pct_customers = customers / sum(customers),
+         pct_spend = spend_sum / sum(spend_sum))
+
+segment_summary <- as.data.frame(segment_summary)
+segment_summary
+
+#Do the segments match what the distributor already knows?
+#Checking how clusters interact with the channels and regions
+channel_by_cluster <- table(Cluster = segment_customers$cluster,
+                            Channel = wholesale$channel_name)
+channel_by_cluster
+
+# Percentage of each segment that belongs to each channel
+round(prop.table(channel_by_cluster, 1) * 100, 1)
+
+region_by_cluster <- table(Cluster = segment_customers$cluster,
+                           Region = wholesale$region_name)
+region_by_cluster
+
+# Percentage of each segment that belongs to each region
+round(prop.table(region_by_cluster, 1) * 100, 1)
+```
+
+```{r, Visualization & Reporting}
+
+#Visualization & Reporting
+
+#Setup
+#Same colors for the segments in every plot
+cluster_colors <- c("1" = "green", "2" = "blue", "3" = "red")
+
+#Customers colored by segment. Two categories are shown because the data has six
+#dimensions (log scales are used so that all customers are visible).
+ggplot(segment_customers, aes(x = grocery, y = fresh, color = factor(cluster))) +
+  geom_point(alpha = 0.7) +
+  scale_x_log10(labels = scales::label_comma()) +
+  scale_y_log10(labels = scales::label_comma()) +
+  scale_color_manual(values = cluster_colors) +
+  labs(title = "Customer Segments: Grocery vs. Fresh Spending",
+       subtitle = "Both axes use a log scale",
+       x = "Annual grocery spending (log scale)",
+       y = "Annual fresh spending (log scale)",
+       color = "Segment")
+
+
+#What each segment buys: average spending by category
+profile_long <- pivot_longer(cluster_profile, cols = -cluster,
+                             names_to = "category", values_to = "avg_spend")
+profile_long$category <- factor(profile_long$category, levels = spend_vars)
+
+ggplot(profile_long, aes(x = category, y = avg_spend, fill = factor(cluster))) +
+  geom_col(position = "dodge") +
+  scale_fill_manual(values = cluster_colors) +
+  scale_y_continuous(labels = scales::label_comma()) +
+  labs(title = "Average Annual Spending by Category and Segment",
+       x = "Product category",
+       y = "Average annual spending",
+       fill = "Segment") +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+
+
+#Share of customers versus share of total spending in each segment
+share_df <- data.frame(
+  cluster = rep(factor(segment_summary$cluster), 2),
+  measure = rep(c("Share of customers", "Share of total spending"),
+                each = nrow(segment_summary)),
+  value = c(segment_summary$pct_customers, segment_summary$pct_spend))
+
+ggplot(share_df, aes(x = cluster, y = value, fill = measure)) +
+  geom_col(position = "dodge") +
+  geom_text(aes(label = scales::percent(value, accuracy = 0.1)),
+            position = position_dodge(width = 0.9), vjust = -0.4, size = 3.5) +
+  scale_fill_manual(values = c("Share of customers" = "grey",
+                               "Share of total spending" = "steelblue")) +
+  scale_y_continuous(labels = scales::label_percent(), limits = c(0, 0.85)) +
+  labs(title = "Customers and Spending by Segment",
+       x = "Segment",
+       y = "Percentage",
+       fill = NULL) +
+  theme(legend.position = "bottom")
+
+
+#Summary table
+segment_table <- data.frame(
+  Segment = segment_summary$cluster,
+  Customers = segment_summary$customers,
+  `Share of customers` = scales::percent(segment_summary$pct_customers, accuracy = 0.1),
+  `Average spending per customer` = scales::comma(round(segment_summary$avg_total_spend)),
+  `Share of total spending` = scales::percent(segment_summary$pct_spend, accuracy = 0.1),
+  check.names = FALSE)
+
+knitr::kable(segment_table, align = "c")
+```
+
+```{r, Insights & Recommendations}
+
+#Insights & Recommendations
+
+#Now that we have seen different stats about the clusters, we can classify the
+#customers inside them in the next way:
+
+#Cluster 1 - Average Buyers.
+#They are the largest group, but the one who spend the least. They don't really stand
+#out in any category, they just buy what they need, and seem to try to not spend too
+#much money. Most of these customers are in the Horeca channel. These are your "regulars."
+
+#Cluster 2 - Fresh & Frozen Products High Spenders Buyers.
+#A smaller group that focuses more on fresh products. Besides this category, they
+#usually also spend more than the first group in the other categories, except for
+#detergents and papers. Most of these customers are also in the Horeca channel.
+
+#Cluster 3 - High Spenders Buyers Overall.
+#The smallest group of customers, but the one who spend the most among them. All of
+#these clients are in the retail channel. They usually spend the same or more than the
+#2 previous groups in most categories, but really stands out on the groceries, milk,
+#and detergent and papers products.
+
+
+#Recommendations
+
+#Protect segments 2 and 3, as they are high value customers. Although they are only
+#22% of the customers from the data set, they represent 44% of the total spending.
+#The company should assign them account managers who monitor their orders to make
+#sure they don't drop and keep being frequent.
+
+#For segment 2, offer a special service for fresh and frozen products. It could be
+#an improvement or upgrade on the delivery service for these products, so the customers
+#start ordering more from home, and maybe more frequent. They could also start bundling
+#their detergents and paper products, maybe as a promotion or coupon, to test if that may
+#increment their orders in the future.
+
+#For segment 1, they represent 78% of the customers and 55% of the spending. As mentioned
+#before, their purchases seem to be the standard, they do their normal grocery shopping,
+#trying to get what they need and stay on a budget. For these reasons, regular promotions
+#could be the best fit to lead them to buy more and keep them loyal to the company.
+
+#Limitations
+
+#The average silhouette width is low. 0.24 for k = 3 and 0.41 for k = 2. Normally,
+#is recommended that the width is at least around 0.5 or more for a reasonable structure.
+#Although after running the analysis with 3 clusters, we see there are different
+#characteristics for each group, this low width still shows some of the customers
+#are very close from one cluster to the other.
+
+#The silhouette analysis is only a guide. It was calculated with pam, which gave
+#different clusters (204/108/128) than the final kmeans model (343/53/44).
+
+#K-means depends on its random starting point. I used seed(42) for repeatable results,
+#but a different seed or method could give different groupings.
+
+#One of the main limitations could be the data itself. It only covers one Portuguese
+#distributor, and 440 customers of potential thousands. For this reason, the recommendations
+#are hypotheses to test, not proven effects.
+```
+
+```{r, References}
+
+#References
+
+#Cardoso, M. (2013). Wholesale customers. UCI Machine Learning Repository.
+#https://archive.ics.uci.edu/dataset/292/wholesale+customers
+```
+
+

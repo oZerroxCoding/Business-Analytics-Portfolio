@@ -1,0 +1,403 @@
+---
+title: "Association Analysis"
+author: "Sebastian Castro"
+date: "2026-11-18"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r, Define Objectives}
+
+#Define Objectives
+
+#Business Problem: Wine distributors rate the quality of a wine with tasting panels
+#which takes a long time to be done and are also expensive. For each wine, they get
+#11 different measurements. Since some of these measurements are very related to each
+#other, it is hard to tell which ones carry significant information and which ones not.
+
+#Business Questions:
+#1. Which physicochemical properties of the wine are associated?
+#2. Can the 11 measurements be summarized into a few principal components without
+#losing too much information? And, how many components are worth keeping?
+#3. Are the components related to the type of wine (red or white) and to the quality
+#score given by the tasters?
+
+#The main objective is to simplify the process of wine quality testing, so the companies
+#can spend less time and money and focus on fewer and more meaningful indicators.
+#The association analysis is done in two steps: first the correlations between
+#variables (which variables are associated), and then Principal Component Analysis
+#(PCA) to group the highly correlated variables into new uncorrelated components.
+```
+
+```{r, Data Collection & Understanding}
+
+#Data Collection & Understanding
+
+#Variables Explanation
+#1 - fixed_acidity: tartaric acid (g/dm3)
+#2 - volatile_acidity: acetic acid, too much gives a vinegar taste (g/dm3)
+#3 - citric_acid: adds freshness (g/dm3)
+#4 - residual_sugar: sugar left after fermentation (g/dm3)
+#5 - chlorides: salt (g/dm3)
+#6 - free_so2: free sulfur dioxide (mg/dm3)
+#7 - total_so2: total sulfur dioxide (mg/dm3)
+#8 - density: density of the wine (g/cm3)
+#9 - pH: acidity level, from 0 (very acidic) to 14 (very basic)
+#10 - sulphates: potassium sulphate (g/dm3)
+#11 - alcohol: alcohol by volume (%)
+#Output (sensory data):
+#12 - quality: score from 0 to 10 given by wine experts (median of at least 3 tasters)
+#Added by me: type (red or white) and quality_group (Low, Medium, High)
+
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(psych)
+library(nnet)
+library(factoextra)
+library(devtools)
+library(ggbiplot)
+```
+
+```{r, Data Cleaning & Preparation}
+
+#Data Cleaning & Preparation
+
+#Dataset.
+red <- read.csv("C:/Users/sebas/OneDrive/Desktop/Projects/Project Wine Quality Association Analysis/wine+quality/winequality-red.csv", sep = ";")
+white <- read.csv("C:/Users/sebas/OneDrive/Desktop/Projects/Project Wine Quality Association Analysis/wine+quality/winequality-white.csv", sep = ";")
+
+#Clear column names
+new_names <- c("fixed_acidity", "volatile_acidity", "citric_acid", "residual_sugar",
+               "chlorides", "free_so2", "total_so2", "density", "pH", "sulphates",
+               "alcohol", "quality")
+colnames(red) <- new_names
+colnames(white) <- new_names
+
+#Label the type of wine and combine both files into one dataset
+red$type <- "red"
+white$type <- "white"
+wine <- rbind(red, white)
+wine$type <- factor(wine$type, levels = c("red", "white"))
+
+# Number of observations and variables
+dim(wine)
+
+# Storage types and sample values
+str(wine)
+
+# Preview the first six observations
+head(wine)
+
+# Number of wines of each type
+table(wine$type)
+
+# Check for missing values
+sum(is.na(wine))
+
+# Count completely identical rows
+sum(duplicated(wine))
+
+#Handling missing values and duplicates
+#There are no missing values, but there are many rows with the same values. If we
+#keep those values, those wine profiles will have a higher weight on the analysis.
+#To avoid that, I will remove the duplicate rows and just keep one copy of each.
+wine <- wine[!duplicated(wine), ]
+dim(wine)
+table(wine$type)
+
+#Variables used for the analysis: the 11 physicochemical measurements
+chem_vars <- new_names[1:11]
+
+#Grouping the quality score.
+wine$quality_group <- cut(wine$quality, breaks = c(0, 5, 6, 10),
+                          labels = c("Low (3-5)", "Medium (6)", "High (7-9)"))
+table(wine$quality)
+table(wine$quality_group)
+
+# Review numerical ranges and summaries
+summary(wine[, chem_vars])
+
+#Checking for outliers: compare the mean with the median and the maximum
+round(apply(wine[, chem_vars], 2, function(x) c(mean = mean(x), median = median(x),
+                                                 sd = sd(x), max = max(x))), 2)
+
+#Handling Outliers
+#Some of the variables have a higher max value compared to the median. This means
+#that there exist outliers. However, these values are lab measurements, so instead
+#of errors they are likely real data, so I will keep them for this reason.
+
+#Scaling the data
+round(apply(wine[, chem_vars], 2, sd), 3)
+```
+
+```{r, Exploratory Data Analysis (EDA)}
+
+#Exploratory Data Analysis (EDA)
+
+#Setup
+# Apply a simple theme to all plots
+theme_set(theme_minimal(base_size = 12))
+
+# Same colors for the type of wine in every plot
+type_colors <- c("red" = "firebrick", "white" = "gold")
+
+#Distribution of each variable
+chem_long <- pivot_longer(wine[, chem_vars], cols = everything(),
+                          names_to = "variable", values_to = "value")
+
+ggplot(chem_long, aes(x = value)) +
+  geom_histogram(bins = 30, fill = "steelblue") +
+  facet_wrap(~ variable, scales = "free") +
+  labs(title = "Distribution of the Physicochemical Variables",
+       x = "Value",
+       y = "Number of wines")
+
+#A good amount of the variables present a rigth-skewed distribution, which confirms
+#the outliers.
+
+#Quality score by type of wine
+ggplot(wine, aes(x = factor(quality), fill = type)) +
+  geom_bar(position = "dodge") +
+  scale_fill_manual(values = type_colors) +
+  labs(title = "Quality Score by Type of Wine",
+       x = "Quality score",
+       y = "Number of wines",
+       fill = "Type")
+
+#Average of each variable by type of wine
+avg_by_type <- aggregate(wine[, c(chem_vars, "quality")], by = list(type = wine$type), FUN = mean)
+avg_by_type[, -1] <- round(avg_by_type[, -1], 2)
+avg_by_type
+
+#Do the variables move together? Correlation between variables
+cor_matrix <- round(cor(wine[, chem_vars]), 2)
+cor_matrix
+
+cor_df <- as.data.frame(as.table(cor_matrix))
+
+ggplot(cor_df, aes(x = Var1, y = Var2, fill = Freq)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = Freq), size = 2.8) +
+  scale_fill_gradient2(low = "firebrick", mid = "white", high = "steelblue",
+                       midpoint = 0, limits = c(-1, 1)) +
+  labs(title = "Correlation Between Physicochemical Variables",
+       x = NULL,
+       y = NULL,
+       fill = "Correlation") +
+  theme(axis.text.x = element_text(angle = 40, hjust = 1))
+
+#Many variables are moderately correlated, so there is redundant information.
+#This is a good case to use PCA, since PCA works best with correlated variables.
+
+#Association of each variable with the quality score
+round(cor(wine[, chem_vars], wine$quality), 2)
+```
+
+```{r, Data Modeling & Analysis}
+
+#Data Modeling & Analysis
+
+#Step 1 - Split the data into training and testing (80% / 20%)
+set.seed(111)
+ind <- sample(2, nrow(wine),
+              replace = TRUE,
+              prob = c(0.8, 0.2))
+training <- wine[ind == 1, ]
+testing <- wine[ind == 2, ]
+nrow(training)
+nrow(testing)
+
+#Step 2 - Principal Component Analysis
+#PCA uses only the independent variables, so the quality, type and quality_group
+#columns are left out. It is calculated on the training data only.
+pc <- prcomp(training[, chem_vars],
+             center = TRUE,
+             scale. = TRUE)
+attributes(pc)
+
+#Means used for centering
+pc$center
+
+#Standard deviations used for scaling (normalization)
+pc$scale
+
+print(pc)
+
+summary(pc)
+
+#Step 3 - How many components to keep?
+#Eigenvalue of each component (variance of each component)
+round(pc$sdev^2, 2)
+
+#Scree plot
+fviz_eig(pc, addlabels = TRUE)
+
+#Step 4 - What does each component mean? Loadings
+round(pc$rotation[, 1:3], 2)
+
+#Step 5 - Orthogonality of the PCs
+#The components should be uncorrelated with each other, which solves the
+#multicollinearity problem seen in the correlation matrix.
+pairs.panels(pc$x[, 1:4],
+             gap = 0,
+             bg = c("red", "yellow")[training$type],
+             pch = 21)
+
+#Step 6 - Quality of representation of each variable (cos2)
+fviz_cos2(pc, choice = "var", axes = 1:2)
+
+fviz_pca_var(pc, col.var = "cos2",
+             gradient.cols = c("black", "orange", "green"),
+             repel = TRUE)
+
+#Step 7 - Biplot by type of wine
+g <- ggbiplot(pc,
+              obs.scale = 1,
+              var.scale = 1,
+              groups = training$type,
+              ellipse = TRUE,
+              circle = TRUE,
+              ellipse.prob = 0.68,
+              alpha = 0.3)
+g <- g + scale_color_discrete(name = '')
+g <- g + theme(legend.direction = 'horizontal',
+               legend.position = 'top')
+print(g)
+
+#Red and white wines are in different areas of the plot (at least in the majority),
+#mostly along PC1, so the chemical profile of each type is clearly different.
+
+#Biplot by quality group
+g2 <- ggbiplot(pc,
+               obs.scale = 1,
+               var.scale = 1,
+               groups = training$quality_group,
+               ellipse = TRUE,
+               circle = TRUE,
+               ellipse.prob = 0.68,
+               alpha = 0.3)
+g2 <- g2 + scale_color_discrete(name = '')
+g2 <- g2 + theme(legend.direction = 'horizontal',
+                 legend.position = 'top')
+print(g2)
+
+#The quality groups overlap a lot. The high quality wines are shifted a bit toward
+#the alcohol side of PC2, but the groups are not separated.
+
+#Step 8 - Relationship between the components and the quality score
+trg <- predict(pc, training[, chem_vars])
+tst <- predict(pc, testing[, chem_vars])
+
+round(cor(trg[, 1:4], training$quality), 2)
+
+#Step 9 - Predicting the type of wine with the first two components
+#The type has 2 levels, but the same multinomial logistic regression from the iris
+#example is used, with the principal components as predictors instead of the 11
+#original variables.
+trg <- data.frame(trg, type = training$type)
+tst <- data.frame(tst, type = testing$type)
+
+trg$type <- relevel(trg$type, ref = "red")
+mymodel <- multinom(type ~ PC1 + PC2, data = trg, trace = FALSE)
+summary(mymodel)
+
+#Confusion Matrix & Misclassification Error - training
+p <- predict(mymodel, trg)
+tab <- table(p, trg$type)
+tab
+1 - sum(diag(tab)) / sum(tab)
+
+#Confusion Matrix & Misclassification Error - testing
+p1 <- predict(mymodel, tst)
+tab1 <- table(p1, tst$type)
+tab1
+1 - sum(diag(tab1)) / sum(tab1)
+```
+
+```{r, Visualization & Reporting}
+
+#Visualization & Reporting
+
+#Summary table of the components
+pc_table <- data.frame(
+  Component = paste0("PC", 1:11),
+  Eigenvalue = round(pc$sdev^2, 2),
+  `Variance explained` = scales::percent(pc$sdev^2 / sum(pc$sdev^2), accuracy = 0.1),
+  `Cumulative variance` = scales::percent(cumsum(pc$sdev^2) / sum(pc$sdev^2), accuracy = 0.1),
+  check.names = FALSE)
+
+knitr::kable(pc_table[1:6, ], align = "c")
+
+#Wines shown in the space of the first two components, colored by type of wine
+scores <- data.frame(trg[, c("PC1", "PC2")], type = trg$type)
+
+ggplot(scores, aes(x = PC1, y = PC2, color = type)) +
+  geom_point(alpha = 0.4) +
+  scale_color_manual(values = type_colors) +
+  labs(title = "Wines in the Space of the First Two Components",
+       x = "PC1 (about 27% of the variance)",
+       y = "PC2 (about 22% of the variance)",
+       color = "Type")
+
+#Average value of PC1 and PC2 by quality group
+avg_pc_quality <- aggregate(trg[, c("PC1", "PC2")], by = list(quality = training$quality_group), FUN = mean)
+avg_pc_quality[, -1] <- round(avg_pc_quality[, -1], 2)
+avg_pc_quality
+```
+
+```{r, Insights & Recommendations}
+
+#Insights & Recommendations
+
+#Insights
+
+#There is a lot of information that is repeated among the 11 variables. The strongest
+#associations are free and total sulfur dioxide, alcohol and density (negative), and
+#density and sugar.
+#Three components keep about 64% of the information of the 11 variables, and two
+#components keep about 50%.
+#PC1 (27%) is the type of wine. High = more sulfur dioxide and sugar (white).
+#Low = more volatile acidity, chlorides and sulphates (red).
+#PC2 (22%) is alcohol vs density. High = more alcohol, less density and sugar.
+#Low = dense, sugary wines.
+#PC3 (14%) is acidity. High = higher pH and volatile acidity.
+#Low = more citric acid and fixed acidity.
+#We can identify the type of wine with 2 components, but that's not enough to know
+#the quality.
+#The component most related to quality is PC2.
+
+#Recommendations
+
+#Since the components use all 11 variables, they won't reduce the time or money spent
+#during the processes by themselves.Instead, the company can test only the variable
+#with the highest loading in each component (total_so2, density and citric_acid)
+#and check if the conclusions stay similar. If they do, time and money are saved.
+#Pay more attention to alcohol and density in the fermentation process, since these
+#variables are more associated to the quality score.
+#Since the chemical profiles for red and white wine are so different, is better to
+#avoid mixing products. After that, PCA could be repeated separately for each type.
+#The components could be used for future models, for example, to predict the quality score.
+
+#Limitations
+
+#The components only explain 64% of the variance, so 36% of the information is missing.
+#There are other factors that could help to explain or predict the quality, but are
+#not on the data. For example, grape type.
+#PCA is sensitive to outliers, and although there is a logical reasoning to keep these
+#values for the analysis, it may affect the results.
+#The data only covers Portuguese "Vinho Verde" wines, so the results may not apply
+#to other regions.
+#The Analysis was built using a random 80% of the data, so the numbers can change a little
+#with a different seed.
+```
+
+```{r, References}
+
+#References
+
+#Cortez, P., Cerdeira, A., Almeida, F., Matos, T., & Reis, J. (2009). Wine Quality.
+#UCI Machine Learning Repository.
+#https://archive.ics.uci.edu/dataset/186/wine+quality
+```

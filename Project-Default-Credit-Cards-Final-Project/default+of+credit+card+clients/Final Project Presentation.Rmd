@@ -1,0 +1,836 @@
+---
+title: "Final Project Presentation"
+author: "Sebastian Castro"
+date: "2026-11-20"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r, Define Objectives}
+
+#Define Objectives
+
+#Business Problems: Banks that issue credit cards lose money when the customers
+#are not paying on time. Reviewing every client and their records takes a lot of
+#time and money, so banks need a way to identify each type of client in order to
+#contact them, adjust their credit limit, or offer a payment plan in time.
+
+#Business Questions
+#1. Which customer characteristics and payment behaviors are associated with
+#defaulting next month?
+#2. Can KNN, logistic regression, decision trees and random forests predict which
+#clients will default?
+#3. Which model works best, and what is the trade-off between finding more defaulters
+#and creating false alarms?
+
+#Main Objective: Build and Compare 4 classification models and recommend how the bank
+#can use them. Only about 22.1% of the clients default, so a model that always
+#answers "No default" is right 77.9% of the time. The models must beat this baseline,
+#and they are compared with precision, recall, F1 and AUC, not only accuracy.
+```
+
+```{r, Data Collection & Understanding}
+
+#Data Collection & Understanding
+
+#The data comes from a credit card issuer in Taiwan and has 30,000 clients, with
+#their information from April to September 2005.
+#Amounts are in New Taiwan dollars (NT$).
+
+#Variables Explanation
+
+#CLIENT INFORMATION
+#  credit_limit     (LIMIT_BAL)   Credit given, includes family credit (NT$)
+#  sex              (SEX)         1 = male, 2 = female
+#  education        (EDUCATION)   1 = graduate school, 2 = university, 
+#                                 3 = high school, 4 = other
+#  marital_status   (MARRIAGE)    1 = married, 2 = single, 3 = other
+#  age              (AGE)         Age in years
+#
+#  Note: education also has the values 0, 5 and 6, and marital status has some 0 values.
+#  They are not described in the documentation, so they are grouped in "other".
+
+#REPAYMENT STATUS (PAY_0, PAY_2 ... PAY_6), from September (most recent) back to April
+#  pay_sep, pay_aug, pay_jul, pay_jun, pay_may, pay_apr
+#
+#  -1 = paid on time
+#   1 = payment delayed 1 month, 2 = delayed 2 months ... 8 = delayed 8 months
+#  (the values -2 and 0 are not described in the original documentation)
+
+#BILL STATEMENT AMOUNT (BILL_AMT1 ... BILL_AMT6), from September back to April (NT$)
+#  bill_sep, bill_aug, bill_jul, bill_jun, bill_may, bill_apr
+
+#PREVIOUS PAYMENT AMOUNT (PAY_AMT1 ... PAY_AMT6), from September back to April (NT$)
+#  paid_sep, paid_aug, paid_jul, paid_jun, paid_may, paid_apr
+
+#OUTPUT VARIABLE
+#  default          (default payment next month)   Did the client default? (Yes/No)
+
+#ADDED BY ME (created in the data preparation)
+#  times_late       Number of months, out of the 6, with a payment delay of 1 month or more
+#  months_late_max  Longest payment delay in months (0 if the client was never late)
+
+#Dataset
+library(readxl)
+
+credit <- as.data.frame(read_excel("C:/Users/sebas/OneDrive/Desktop/Projects/Project 2 Default - Final Project/default+of+credit+card+clients/default of credit card clients.xls", skip = 1))
+
+#Clear column names
+new_names <- c("id", "credit_limit", "sex", "education", "marital_status", "age",
+               "pay_sep", "pay_aug", "pay_jul", "pay_jun", "pay_may", "pay_apr",
+               "bill_sep", "bill_aug", "bill_jul", "bill_jun", "bill_may", "bill_apr",
+               "paid_sep", "paid_aug", "paid_jul", "paid_jun", "paid_may", "paid_apr",
+               "default")
+colnames(credit) <- new_names
+
+# Number of observations and variables
+dim(credit)
+
+# Storage types and sample values
+str(credit)
+
+# Preview the first six observations
+head(credit)
+
+# Number of clients in each outcome category (1 = default, 0 = no default)
+table(credit$default)
+
+# Percentage in each outcome category
+round(prop.table(table(credit$default)) * 100, 2)
+
+# Check for missing values
+sum(is.na(credit))
+
+# Count rows that are identical in everything except the ID
+sum(duplicated(credit[, -1]))
+
+# Values of the categorical variables (compare with the documentation)
+table(credit$sex)
+table(credit$education)
+table(credit$marital_status)
+```
+
+```{r, Data Cleaning & Preparation}
+
+#Data Cleaning & Preparation
+
+#Handling missing values and duplicates
+#There are no missing values, but there are some duplicate rows except for the IDs.
+#These could be different clients who happen to have the same records, or the same
+#clients who entered twice under different IDs.
+#Because these duplicates represent a very tiny fraction of the data, I will delete
+#them and just keep one copy of each, since it won't affect the models too much.
+credit <- credit[!duplicated(credit[, -1]), ]
+
+#The ID only identifies each client, it does not help to predict, so it is removed
+credit$id <- NULL
+
+#Late-payment variables
+#Default rates are similar for pay_sep -2, -1 and 0 and jump from 1 onward, so these
+#variables show how many months and how many times a client was late.
+pay_cols <- c("pay_sep", "pay_aug", "pay_jul", "pay_jun", "pay_may", "pay_apr")
+credit$times_late <- rowSums(credit[, pay_cols] >= 1)
+credit$months_late_max <- pmax(apply(credit[, pay_cols], 1, max), 0)
+
+dim(credit)
+
+#Fixing formatting issues
+#EDUCATION has values 0, 5 and 6 that are not in the documentation, and MARRIAGE has
+#some 0 values that are also not documented. They are grouped in the "Others"
+#category, which already exists in each variable.
+credit$education[credit$education %in% c(0, 5, 6)] <- 4
+credit$marital_status[credit$marital_status == 0] <- 3
+
+#Convert the categorical variables to factors with clear labels
+credit$sex <- factor(credit$sex, levels = c(1, 2), labels = c("Male", "Female"))
+credit$education <- factor(credit$education, levels = c(1, 2, 3, 4),
+                           labels = c("Graduate school", "University",
+                                      "High school", "Other"))
+credit$marital_status <- factor(credit$marital_status, levels = c(1, 2, 3),
+                                labels = c("Married", "Single", "Other"))
+
+#Target variable as factor: No = no default, Yes = default
+credit$default <- factor(credit$default, levels = c(0, 1), labels = c("No", "Yes"))
+
+#Numeric variables (used later by KNN)
+num_vars <- c("credit_limit", "age",
+              "pay_sep", "pay_aug", "pay_jul", "pay_jun", "pay_may", "pay_apr",
+              "bill_sep", "bill_aug", "bill_jul", "bill_jun", "bill_may", "bill_apr",
+              "paid_sep", "paid_aug", "paid_jul", "paid_jun", "paid_may", "paid_apr",
+              "times_late", "months_late_max")
+
+#Checking the results
+str(credit)
+table(credit$education)
+table(credit$marital_status)
+round(prop.table(table(credit$default)) * 100, 2)
+
+# Review numerical ranges and summaries
+summary(credit[, num_vars])
+
+#Handling Outliers
+#Some variables, like credit limit, bill amounts and payment amounts, have a maximum
+#much higher than the median, so they are right-skewed. Some bill amounts are also
+#negative, which happens when the client paid more than what was owed (credit
+#balance). Since these are real financial values and not errors, I will keep them.
+#Because of this, the models that are sensitive to the scale (KNN) will use
+#normalized data, and the tree-based models are not affected by these extreme values
+#since they split on thresholds.
+```
+
+```{r, Exploratory Data Analysis (EDA)}
+
+#Exploratory Data Analysis (EDA)
+
+library(ggplot2)
+library(dplyr)
+
+# Apply a simple theme to all plots
+theme_set(theme_minimal(base_size = 12))
+
+# Same colors for the outcome in every plot
+default_colors <- c("No" = "steelblue", "Yes" = "firebrick")
+
+# Creating a copy for plotting (credit stays untouched)
+eda <- credit
+eda$default_num <- as.numeric(eda$default == "Yes")
+
+#1. Target variable: class balance
+ggplot(eda, aes(x = default, fill = default)) +
+  geom_bar(show.legend = FALSE) +
+  geom_text(stat = "count", aes(label = after_stat(count)), vjust = -0.5) +
+  scale_fill_manual(values = default_colors) +
+  labs(title = "Clients by Default Outcome",
+       x = "Defaulted next month",
+       y = "Number of clients")
+
+#Baseline: accuracy of always predicting "No default"
+baseline_acc <- max(prop.table(table(credit$default)))
+round(baseline_acc * 100, 2)
+
+#The classes are imbalanced (about 78% / 22%), so accuracy alone can be misleading.
+
+#2. Default rate by repayment status of the last month (September)
+table(credit$pay_sep)
+
+pay_rates <- aggregate(default == "Yes" ~ pay_sep, data = eda, FUN = mean)
+names(pay_rates) <- c("pay_sep", "default_rate")
+
+ggplot(pay_rates, aes(x = factor(pay_sep), y = default_rate)) +
+  geom_col(fill = "steelblue") +
+  scale_y_continuous(labels = scales::label_percent()) +
+  labs(title = "Default Rate by Repayment Status in September",
+       subtitle = "-2, -1, 0 = no delay reported; 1 or more = months of delay",
+       x = "Repayment status (pay_sep)",
+       y = "Default rate")
+
+#Default rates are 13% to 17% for September status -2, -1 and 0, then jump to 34%
+#with 1 month of delay and 69% with 2 months. Groups with 4 or more months have
+#fewer than 80 clients each, so those bars are less reliable.
+
+#3. Default rate by credit limit (4 equal groups)
+eda$limit_group <- cut(eda$credit_limit,
+                       breaks = quantile(eda$credit_limit, probs = seq(0, 1, 0.25)),
+                       include.lowest = TRUE, dig.lab = 7)
+
+limit_rates <- aggregate(default == "Yes" ~ limit_group, data = eda, FUN = mean)
+names(limit_rates) <- c("limit_group", "default_rate")
+
+ggplot(limit_rates, aes(x = limit_group, y = default_rate)) +
+  geom_col(fill = "steelblue") +
+  scale_y_continuous(labels = scales::label_percent()) +
+  labs(title = "Default Rate by Credit Limit",
+       subtitle = "Clients split in 4 equal groups, from lowest to highest limit (NT$)",
+       x = "Credit limit",
+       y = "Default rate")
+
+#The lower the credit limit, the higher the default rate: 32% in the lowest
+#quarter vs. 14% in the highest.
+
+#4. Default rate by age group
+eda$age_group <- cut(eda$age, breaks = c(20, 30, 40, 50, 60, 100))
+
+age_rates <- aggregate(default == "Yes" ~ age_group, data = eda, FUN = mean)
+names(age_rates) <- c("age_group", "default_rate")
+
+ggplot(age_rates, aes(x = age_group, y = default_rate)) +
+  geom_col(fill = "steelblue") +
+  scale_y_continuous(labels = scales::label_percent()) +
+  labs(title = "Default Rate by Age Group",
+       x = "Age group",
+       y = "Default rate")
+
+#Age has little relationship with default: the rate stays between 20% and 27%
+#in every group.
+
+#5. Default rate by education level
+edu_rates <- aggregate(default == "Yes" ~ education, data = eda, FUN = mean)
+names(edu_rates) <- c("education", "default_rate")
+
+ggplot(edu_rates, aes(x = education, y = default_rate)) +
+  geom_col(fill = "steelblue") +
+  scale_y_continuous(labels = scales::label_percent()) +
+  labs(title = "Default Rate by Education Level",
+       x = "Education level",
+       y = "Default rate")
+
+#Default rates are 19% for graduate school, 24% for university and 25% for high
+#school. "Other" is only 7%, but it is a small mixed group (468 clients) with
+#undocumented codes, so I do not interpret it.
+
+#6. Bill amount in September by outcome (zoomed view)
+ggplot(eda, aes(x = default, y = bill_sep, fill = default)) +
+  geom_boxplot(outlier.alpha = 0.15, show.legend = FALSE) +
+  coord_cartesian(ylim = c(-10000, 200000)) +
+  scale_fill_manual(values = default_colors) +
+  labs(title = "September Bill Amount by Outcome",
+       subtitle = "Zoomed view: values outside the range remain in the calculations",
+       x = "Defaulted next month",
+       y = "Bill amount (NT$)")
+
+#Bill amounts barely separate defaulters from non-defaulters (correlation with
+#default of about -0.02).
+
+#7. Do the variables move together? Correlations
+#Bill amounts between months
+round(cor(credit[, grep("^bill_", names(credit))]), 2)
+
+#Association of each numeric variable with default (1 = default)
+default_cor <- cor(credit[, num_vars], as.numeric(credit$default == "Yes"))
+round(default_cor[order(-abs(default_cor[, 1])), , drop = FALSE], 2)
+
+#Repayment status has the strongest association with default (0.32 for September,
+#0.19 for April), followed by credit limit (-0.15). Age and bill amounts are close
+#to 0, and bill amounts are strongly correlated with each other (0.80 to 0.95),
+#so they carry repeated information.
+```
+
+```{r, Data Modeling & Analysis}
+
+#Data Modeling & Analysis
+#Splitting Process (80% training / 20% testing)
+#The same training and testing sets are used for the models, so that the
+#comparison is fair. strata keeps the same share of defaults in both sets.
+library(tidymodels)
+
+set.seed(123)
+credit_split <- initial_split(credit, prop = 0.8, strata = default)
+credit_train <- training(credit_split)
+credit_test <- testing(credit_split)
+
+nrow(credit_train)
+nrow(credit_test)
+
+# Verify the proportions of "Yes" in both sets
+round(prop.table(table(credit_train$default)), 4)
+round(prop.table(table(credit_test$default)), 4)
+
+#Function to calculate every performance measure with the same rules for all models.
+#"Yes" (default) is the group being measured (event_level = "second").
+#A client is predicted as default when the predicted probability is at least the cut-off.
+to_class <- function(prob, cutoff = 0.5) {
+  factor(ifelse(prob >= cutoff, "Yes", "No"), levels = c("No", "Yes"))}
+
+get_metrics <- function(truth, prob, model_name, cutoff = 0.5) {
+  pred <- to_class(prob, cutoff)
+  data.frame(model = model_name,
+             accuracy = accuracy_vec(truth, pred),
+             precision = precision_vec(truth, pred, event_level = "second"),
+             recall = recall_vec(truth, pred, event_level = "second"),
+             specificity = specificity_vec(truth, pred, event_level = "second"),
+             f1 = f_meas_vec(truth, pred, event_level = "second"),
+             auc = roc_auc_vec(truth, prob, event_level = "second"))}
+
+#Table where the test predictions of each model will be saved
+results <- data.frame(truth = credit_test$default)
+
+#Cross-validation folds (used to tune the tree and to check the random forest)
+set.seed(123)
+folds <- vfold_cv(credit_train, v = 5, strata = default)
+```
+
+```{r logistic_regression}
+
+#Model 1: Logistic Regression
+
+#Logistic regression models the probability of default using a linear combination of
+#the variables. It is easy to explain because each coefficient shows how a variable
+#changes the odds of default.
+logit_model <- glm(default ~ ., data = credit_train, family = "binomial")
+summary(logit_model)
+
+#Odds ratios: values above 1 increase the odds of default, values below 1 decrease them
+odds_ratios <- data.frame(odds_ratio = round(exp(coef(logit_model)), 3))
+odds_ratios[!grepl("^(credit_limit|bill_|paid_)", rownames(odds_ratios)), , drop = FALSE]
+#The amount variables are in single NT$, so their odds ratios round to 1.000 and are left out.
+
+#Predicted probability of default on the test set
+logit_prob <- predict(logit_model, newdata = credit_test, type = "response")
+results$logit <- logit_prob
+
+# Confusion matrix and performance with a cut-off of 0.5
+table(Predicted = to_class(logit_prob), Actual = credit_test$default)
+round(get_metrics(credit_test$default, logit_prob, "Logistic Regression")[, -1], 3)
+
+
+#Model 1b: Logistic Regression with Stepwise Variable Selection
+
+#Stepwise selection starts from the full model and, at each step, adds or removes
+#the variable that most improves AIC (lower AIC = better balance of fit and
+#simplicity). direction = "both" lets it drop and re-add variables as it goes.
+#stats::step is used because tidymodels has another function called step().
+step_model <- stats::step(logit_model, direction = "both", trace = 0)
+summary(step_model)
+
+#Variables kept and removed by the stepwise procedure
+attr(terms(step_model), "term.labels")
+setdiff(attr(terms(logit_model), "term.labels"), attr(terms(step_model), "term.labels"))
+
+#AIC of both models (lower is better)
+AIC(logit_model, step_model)
+
+#Odds ratios of the stepwise model
+step_odds_ratios <- data.frame(odds_ratio = round(exp(coef(step_model)), 3))
+step_odds_ratios[!grepl("^(credit_limit|bill_|paid_)", rownames(step_odds_ratios)), , drop = FALSE]
+
+#Predicted probability of default on the test set
+step_prob <- predict(step_model, newdata = credit_test, type = "response")
+results$logit_step <- step_prob
+
+# Confusion matrix and performance with a cut-off of 0.5
+table(Predicted = to_class(step_prob), Actual = credit_test$default)
+round(get_metrics(credit_test$default, step_prob, "Logistic Regression (Stepwise)")[, -1], 3)
+```
+
+```{r decision_tree}
+
+#Model 2: Decision Tree
+
+#A decision tree splits the clients into groups using thresholds in the variables.
+#It does not need scaling and can be drawn, which makes it easy to explain.
+
+# Basic tree with the default settings
+tree_spec <- decision_tree() %>%
+  set_engine("rpart") %>%
+  set_mode("classification")
+
+basic_tree <- tree_spec %>%
+  fit(formula = default ~ ., data = credit_train)
+
+library(rpart.plot)
+rpart.plot(basic_tree$fit, roundint = FALSE)
+
+# Tune the tree
+#I tune tree_depth (how many levels the tree can have) and cost_complexity (a penalty
+#for adding more splits). The depth is limited to 10 so the tree stays readable.
+tune_spec <- decision_tree(tree_depth = tune(),
+                           cost_complexity = tune()) %>%
+  set_mode("classification") %>%
+  set_engine("rpart")
+
+tree_grid <- grid_regular(cost_complexity(range = c(-6, -2)),
+                          tree_depth(range = c(3L, 10L)),
+                          levels = 4)
+tree_grid
+
+set.seed(123)
+tune_results <- tune_grid(tune_spec,
+                          default ~ .,
+                          resamples = folds,
+                          grid = tree_grid,
+                          metrics = metric_set(roc_auc))
+
+autoplot(tune_results)
+
+# Select the best hyperparameters and build the final tree
+final_params <- select_best(tune_results, metric = "roc_auc")
+final_params
+
+best_spec <- finalize_model(tune_spec, final_params)
+final_tree <- fit(best_spec, default ~ ., data = credit_train)
+
+# Predicted probability of default on the test set
+tree_prob <- predict(final_tree, new_data = credit_test, type = "prob")$.pred_Yes
+results$tree <- tree_prob
+
+# Confusion matrix and performance with a cut-off of 0.5
+table(Predicted = to_class(tree_prob), Actual = credit_test$default)
+round(get_metrics(credit_test$default, tree_prob, "Decision Tree")[, -1], 3)
+
+# Most important variables
+tree_importance <- sort(final_tree$fit$variable.importance, decreasing = TRUE)
+round(tree_importance, 1)
+
+tree_plot_data <- data.frame(variable = names(tree_importance),
+                             importance = tree_importance)
+
+ggplot(head(tree_plot_data, 10), aes(x = reorder(variable, importance), y = importance)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(title = "Decision Tree Variable Importance (Top 10)",
+       x = "Variable", y = "Importance")
+```
+
+```{r random_forest}
+
+#Model 3: Random Forest
+
+#A random forest averages many trees, which makes the predictions more stable than
+#a single tree. The default settings (500 trees) are used.
+library(ranger)
+
+#Random forest specification used for the cross-validation
+rf_spec <- rand_forest() %>%
+  set_mode("classification") %>%
+  set_engine("ranger", importance = "impurity")
+
+#Random forest specification used for the final model (permutation importance)
+rf_spec_perm <- rand_forest() %>%
+  set_mode("classification") %>%
+  set_engine("ranger", importance = "permutation")
+
+set.seed(123)
+rf_model <- rf_spec_perm %>%
+  fit(default ~ ., data = credit_train)
+
+rf_model
+
+# Check for overfitting: cross-validated AUC on the training set
+set.seed(123)
+cv_results <- fit_resamples(rf_spec,
+                            default ~ .,
+                            resamples = folds,
+                            metrics = metric_set(roc_auc))
+collect_metrics(cv_results)
+
+#If this AUC is close to the AUC on the test set (see the comparison below), the
+#model is not overfitting.
+
+# Predicted probability of default on the test set
+rf_prob <- predict(rf_model, new_data = credit_test, type = "prob")$.pred_Yes
+results$rf <- rf_prob
+
+# Confusion matrix and performance with a cut-off of 0.5
+table(Predicted = to_class(rf_prob), Actual = credit_test$default)
+round(get_metrics(credit_test$default, rf_prob, "Random Forest")[, -1], 3)
+
+# Most important variables
+rf_importance <- sort(rf_model$fit$variable.importance, decreasing = TRUE)
+round(rf_importance, 5)
+
+rf_plot_data <- data.frame(variable = names(rf_importance),
+                           importance = rf_importance)
+
+ggplot(head(rf_plot_data, 10), aes(x = reorder(variable, importance), y = importance)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(title = "Random Forest Variable Importance (Permutation, Top 10)",
+       x = "Variable", y = "Importance")
+```
+
+```{r knn}
+
+#Model 4: KNN
+
+#KNN classifies each client using the most common outcome of the k most similar
+#clients in the training set. It measures distance, so every variable must be
+#numeric and on the same scale.
+library(class)
+
+#Every feature must be numeric: the categorical variables are changed to 0/1 columns.
+#(Sex: Male = 1. Education and marital status: the "Other" category is the reference.)
+make_knn_features <- function(df) {
+  data.frame(df[, num_vars],
+             male = ifelse(df$sex == "Male", 1, 0),
+             edu_graduate = ifelse(df$education == "Graduate school", 1, 0),
+             edu_university = ifelse(df$education == "University", 1, 0),
+             edu_highschool = ifelse(df$education == "High school", 1, 0),
+             married = ifelse(df$marital_status == "Married", 1, 0),
+             single = ifelse(df$marital_status == "Single", 1, 0))}
+
+knn_train_raw <- make_knn_features(credit_train)
+knn_test_raw <- make_knn_features(credit_test)
+
+#Normalizing the data (0 to 1). The minimum and maximum come from the training set
+#only, and the same values are used for the testing set.
+scale_to_train <- function(df) {
+  out <- df
+  for (v in names(df)) {
+    lo <- min(knn_train_raw[[v]])
+    hi <- max(knn_train_raw[[v]])
+    out[[v]] <- (df[[v]] - lo) / (hi - lo)
+  }
+  out
+}
+
+knn_train <- scale_to_train(knn_train_raw)
+knn_test <- scale_to_train(knn_test_raw)
+
+#Verify the min and max of the training set are 0 and 1
+summary(knn_train[, 1:6])
+
+#Choosing k
+#The testing set is not used to choose k. Instead, 20% of the training set is
+#separated as a validation set. I choose the k with the best F1, because the
+#accuracy would favor large values of k that almost always predict "No default".
+set.seed(123)
+val_rows <- sample(nrow(knn_train), round(nrow(knn_train) * 0.2))
+
+k_values <- c(1, 5, 11, 21, 31, 51, 71, 101)
+
+k_results <- data.frame(k = integer(), accuracy = numeric(), precision = numeric(),
+                        recall = numeric(), f1 = numeric())
+
+set.seed(123)
+for (k in k_values) {
+  pred <- knn(train = knn_train[-val_rows, ],
+              test = knn_train[val_rows, ],
+              cl = credit_train$default[-val_rows],
+              k = k)
+  truth <- credit_train$default[val_rows]
+  k_results <- rbind(k_results, data.frame(
+    k = k,
+    accuracy = accuracy_vec(truth, pred),
+    precision = precision_vec(truth, pred, event_level = "second"),
+    recall = recall_vec(truth, pred, event_level = "second"),
+    f1 = f_meas_vec(truth, pred, event_level = "second")))}
+
+round(k_results, 3)
+
+#Visualize how the k value changes the results
+k_long <- pivot_longer(k_results, cols = -k, names_to = "metric", values_to = "value")
+
+ggplot(k_long, aes(x = k, y = value, color = metric)) +
+  geom_line(linewidth = 1) +
+  geom_point() +
+  geom_hline(yintercept = baseline_acc, linetype = "dashed", color = "grey") +
+  scale_y_continuous(labels = scales::label_percent()) +
+  labs(title = "KNN Performance for Different Values of k",
+       subtitle = "Validation set. Dashed line: accuracy of always predicting 'No default'",
+       x = "k (number of neighbors)",
+       y = "Performance",
+       color = "Metric")
+
+k_best <- k_results$k[which.max(k_results$f1)]
+k_best
+
+#Building the final KNN model with the best k (trained on the full training set)
+set.seed(123)
+knn_pred <- knn(train = knn_train, test = knn_test, cl = credit_train$default,
+                k = k_best, prob = TRUE)
+
+#knn() gives the share of neighbors that voted for the winning class, so it is changed
+#to the probability of "Yes"
+knn_winner_prob <- attr(knn_pred, "prob")
+knn_prob <- ifelse(knn_pred == "Yes", knn_winner_prob, 1 - knn_winner_prob)
+results$knn <- knn_prob
+
+# Confusion matrix and performance with a cut-off of 0.5
+table(Predicted = to_class(knn_prob), Actual = credit_test$default)
+round(get_metrics(credit_test$default, knn_prob, "KNN")[, -1], 3)
+```
+
+```{r model_comparison}
+
+#Model Comparison (same testing set, cut-off of 0.5)
+
+#Of the two logistic regressions, I keep the stepwise one in the comparison. It has
+#a lower AIC (21,236 vs. 21,247), it uses fewer variables (18 instead of 25), and
+#its results on the testing set are almost the same.
+model_names <- c("Logistic Regression (Stepwise)" = "logit_step",
+                 "Decision Tree" = "tree",
+                 "Random Forest" = "rf",
+                 "KNN" = "knn")
+
+comparison <- do.call(rbind, lapply(names(model_names), function(m) {
+  get_metrics(results$truth, results[[model_names[m]]], m)
+}))
+
+comparison <- comparison[order(-comparison$f1), ]
+rownames(comparison) <- NULL
+comparison[, -1] <- round(comparison[, -1], 3)
+comparison
+
+#Baseline: always predicting "No default"
+round(baseline_acc, 3)
+
+#Measurements (default = "Yes"):
+#Accuracy: share of all clients classified correctly.
+#Precision: of the clients predicted as default, how many really defaulted.
+#Recall: of the clients that really defaulted, how many the model found.
+#Specificity: of the clients that did not default, how many the model found.
+#F1: balance between precision and recall in one number.
+#AUC: how well the model ranks defaulters above non-defaulters (1 = perfect, 0.5 = random).
+
+#Does the best model overfit? Compare the random forest test AUC with its
+#cross-validated AUC from the random forest chunk.
+comparison[comparison$model == "Random Forest", "auc"]
+collect_metrics(cv_results)$mean
+```
+
+```{r cutoff}
+
+#Adjusting the cut-off
+#With a cut-off of 0.5 a client is flagged as default only when the model is more
+#than 50% sure. Since only 22% of the clients default, the models tend to miss many
+#of them. A lower cut-off finds more defaulters (higher recall) but creates more false
+#alarms (lower precision). The AUC does not change with the cut-off.
+cutoffs <- c(0.5, 0.35, 0.25)
+
+cutoff_results <- do.call(rbind, lapply(cutoffs, function(cut) {
+  do.call(rbind, lapply(names(model_names), function(m) {
+    out <- get_metrics(results$truth, results[[model_names[m]]], m, cutoff = cut)
+    out$cutoff <- cut
+    out}))}))
+
+cutoff_results <- cutoff_results[, c("cutoff", "model", "accuracy", "precision", "recall", "f1")]
+cutoff_results[, -c(1, 2)] <- round(cutoff_results[, -c(1, 2)], 3)
+cutoff_results
+```
+
+```{r, Visualization & Reporting}
+
+#Visualization & Reporting
+
+#1. Performance of the models side by side
+comparison_long <- pivot_longer(comparison, cols = c(accuracy, precision, recall, f1, auc),
+                                names_to = "measure", values_to = "value")
+comparison_long$measure <- factor(comparison_long$measure,
+                                  levels = c("accuracy", "precision", "recall", "f1", "auc"))
+
+ggplot(comparison_long, aes(x = measure, y = value, fill = model)) +
+  geom_col(position = "dodge") +
+  scale_y_continuous(labels = scales::label_percent(), limits = c(0, 1)) +
+  labs(title = "Model Performance on the Testing Set",
+       subtitle = "Cut-off of 0.5. The baseline of always predicting 'No default' has an accuracy of about 78%",
+       x = NULL,
+       y = "Performance",
+       fill = "Model")
+
+#2. ROC curves of the models
+results_long <- pivot_longer(results[, c("truth", unname(model_names))],
+                             cols = -truth, names_to = "model", values_to = "prob")
+
+results_long %>%
+  group_by(model) %>%
+  roc_curve(truth = truth, prob, event_level = "second") %>%
+  autoplot() +
+  labs(title = "ROC Curves of the Models")
+
+#3. Confusion matrices of the models
+cm_all <- do.call(rbind, lapply(names(model_names), function(m) {
+  cm <- as.data.frame(table(Predicted = to_class(results[[model_names[m]]]),
+                            Actual = results$truth))
+  cm$model <- m
+  cm
+}))
+
+ggplot(cm_all, aes(x = Actual, y = Predicted, fill = Freq)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = Freq), size = 5) +
+  facet_wrap(~ model) +
+  scale_fill_gradient(low = "white", high = "steelblue") +
+  labs(title = "Confusion Matrices on the Testing Set",
+       subtitle = "Cut-off of 0.5. Yes = default",
+       x = "Actual outcome",
+       y = "Predicted outcome",
+       fill = "Clients")
+
+#4. How well does the random forest separate the clients?
+ggplot(results, aes(x = rf, fill = truth)) +
+  geom_density(alpha = 0.5) +
+  scale_fill_manual(values = default_colors) +
+  labs(title = "Random Forest: Predicted Probability of Default",
+       subtitle = "Clients that really defaulted receive higher probabilities, but the groups overlap",
+       x = "Predicted probability of default",
+       y = "Density",
+       fill = "Defaulted")
+```
+
+```{r, Insights & Recommendations}
+
+#Insights & Recommendations
+
+#Insights
+
+#1. All four models performed slightly better than the baseline. Random Forest was
+#the best overall at the 0.5 cutoff, with the highest accuracy (81.6%) and AUC (0.767).
+#However, the differences between the top models were small. It also showed no signs
+#of overfitting, as its test and cross-validation AUC were nearly identical.
+
+#2. The stepwise procedure made the logistic regression simpler without losing
+#performance. It removed 7 of the 25 variables (5 bill amounts and 2 payment
+#amounts) and gave almost the same results as the full model, so I use it as the
+#logistic regression in the comparison.
+
+#3. Cut-off: At the 0.5 cutoff, all models missed most defaulters. Lowering the
+#cutoff helped identify more defaulters but also increased false alarms. Random
+#Forest performed well at identifying defaulters, while Logistic Regression achieved
+#a better F1 score at lower cutoffs. Therefore, the best model depends on the desired
+#balance between finding defaulters and avoiding false alarms.
+
+#4. Payment history was the strongest predictor across the models. More late payments
+#and longer delays increased the likelihood of default. Clients with lower credit
+#limits were also more likely to default (32% in the lowest group vs. 14% in the highest).
+
+#5. Sex, marital status, and age had relatively little influence on default. Bill
+#amounts also had limited direct predictive value, despite ranking highly in Random
+#Forest. The stepwise procedure even removed 5 of the 6 bill amount variables.
+
+#Recommendations
+
+#1. Use the random forest, which has the best performance, to rank the clients by
+#their probability of default. Bankers can focus first on the clients most likely to
+#default and see what they could do to avoid it.
+
+#2. Keep the logistic regression (stepwise) as a simple and easy to explain
+#alternative. Its AUC is close to the random forest (0.757 vs. 0.767), it has the
+#best F1 at the lower cut-offs, and it uses 18 variables instead of 25.
+
+#3. Do not always use the 0.5 cut-off, because the random forest misses about 64% of
+#the defaulters. Choose the cut-off based on the cost of each mistake. If missing a
+#defaulter costs much more than contacting a client who would not default, use a
+#cut-off between 0.25 and 0.35.
+
+#4. Act early on payment behavior. Flag the clients who are late even for 1 month,
+#and offer reminders or payment plans before the delay reaches 2 months, because the
+#default rate doubles from 34% with 1 month of delay to 69% with 2 months.
+
+#5. Combine the late-payment flag with the credit limit to prioritize clients, since
+#clients with low limits default more often.
+
+#6. Do not use sex, marital status, age or education to make credit decisions. Their
+#effects are small and the law may restrict them. The models here use them, so a
+#real version should be built without them and reviewed with compliance.
+
+#7. Next steps: tune the random forest, try boosted trees, use xgboosting to try to
+#improve random forest even more, add variables with potential meaning such as the
+#bill amount relative to the credit limit, and test with more recent data.
+
+#Limitations
+
+#1. The results show association, not cause and effect.
+
+#2. The data covers one bank in Taiwan for only 6 months of 2005, so the patterns
+#could be different in other places or today.
+
+#3. Only 22% of the clients default, which explains the low recall at 0.5.
+
+#4. Only the decision tree and the value of k were tuned. The other models use basic
+#settings, and the variables of the stepwise model were chosen with the training
+#data.
+
+#5. Some education codes are not explained in the documentation, 35 duplicate rows
+#were removed, and the outliers were kept, which can affect KNN and the logistic
+#regression.
+
+```
+
+```{r, References}
+
+#References
+
+#Yeh, I. C. (2016). Default of Credit Card Clients [Dataset]. UCI Machine Learning
+#Repository. https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients
+```

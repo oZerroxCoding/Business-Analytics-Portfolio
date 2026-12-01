@@ -1,0 +1,797 @@
+---
+title: "Capital One Assingment"
+author: "Sebastian Castro"
+date: "2026-11-22"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r, Define Objectives}
+
+#Define Objectives
+
+#Use case 2: Credit risk and lending decisions
+
+#Business Problem: Banks (Capital One) lose money when they approve a borrower who
+#does not pay back, and they lose sales when they reject a borrower who would have
+#paid back. The problem is, reviewing every application by hand is slow and not always
+#consistent. Solving this means faster decisions, fewer losses, and decisions that
+#can be explained.
+
+#Business Questions
+#1. Which applicant characteristics are linked to bad credit risk?
+#2. Can logistic regression and a decision tree predict bad credit risk?
+#3. What changes when a missed default costs 5 and a false alarm costs 1?
+
+#Main Objective: Build and compare 2 types of classification models and recommend how a
+#lender could use them. About 30% of the applicants are bad risks, so a model that
+#approves everybody is right about 70% of the time. This is the baseline.
+#The models are compared with precision, recall, F1, AUC and the cost of mistakes,
+#not only accuracy.
+```
+
+```{r, Data Collection & Understanding}
+
+#Data Collection & Understanding
+
+#Not data from Capital One, but is the Statlog German Credit dataset from the UCI
+#Machine Learning Repository: 1,000 past loan applicants of a German bank. Amounts
+#are in Deutsche Marks (DM). It is used to represent how Capital One could use
+#its own data for credit risk and lending decisions.
+
+#Variables Explanation (20 features)
+
+#ACCOUNT AND CREDIT INFORMATION
+#  checking_status, duration (months), credit_history, purpose, credit_amount,
+#  savings, installment_rate, other_debtors, property, other_plans,
+#  existing_credits
+
+#CLIENT INFORMATION
+#  employment, personal_status_sex (sex and marital status in one code),
+#  residence_since, age, housing, job, people_liable, telephone, foreign_worker
+
+#OUTPUT VARIABLE
+#  default   1 = good credit risk, 2 = bad credit risk in the raw file.
+#            It is changed to No = good risk and Yes = bad risk (the group the
+#            bank wants to find).
+
+#COST MATRIX (from the dataset documentation)
+#  Approving a bad client (a missed default) costs 5.
+#  Rejecting a good client (a false alarm) costs 1.
+
+#Dataset
+credit <- read.table("C:/Users/sebas/OneDrive/Desktop/Projects/Project Capital One/statlog+german+credit+data/german.data"
+                     , header = FALSE, stringsAsFactors = FALSE)
+
+#Clear column names
+new_names <- c("checking_status", "duration", "credit_history", "purpose",
+               "credit_amount", "savings", "employment", "installment_rate",
+               "personal_status_sex", "other_debtors", "residence_since",
+               "property", "age", "other_plans", "housing", "existing_credits",
+               "job", "people_liable", "telephone", "foreign_worker", "risk")
+colnames(credit) <- new_names
+
+# Number of observations and variables
+dim(credit)
+
+# Storage types and sample values
+str(credit)
+
+# Preview the first six observations
+head(credit)
+
+# Number of applicants in each outcome category (1 = good, 2 = bad)
+table(credit$risk)
+
+# Percentage in each outcome category
+round(prop.table(table(credit$risk)) * 100, 2)
+
+# Check for missing values
+sum(is.na(credit))
+
+# Count duplicated rows
+sum(duplicated(credit))
+
+# Values of some categorical variables
+table(credit$checking_status)
+table(credit$credit_history)
+table(credit$purpose)
+table(credit$personal_status_sex)
+```
+
+```{r, Data Cleaning & Preparation}
+
+#Data Cleaning & Preparation
+
+#Handling missing values and duplicates
+#There are no missing values and no duplicated rows, so nothing is deleted.
+#Some answers like "no checking account" are real answers, so they are kept as
+#their own category.
+
+#Target variable: Yes = bad credit risk, No = good credit risk
+credit$default <- factor(ifelse(credit$risk == 2, "Yes", "No"),
+                         levels = c("No", "Yes"))
+credit$risk <- NULL
+
+#The raw file uses codes (A11, A12 ...). They are changed to labels with the
+#help of german.doc (the doc explains better the variables).
+credit$checking_status <- factor(credit$checking_status,
+  levels = c("A11", "A12", "A13", "A14"),
+  labels = c("Below 0 DM", "0 to 200 DM", "200 DM or more", "No account"))
+
+credit$credit_history <- factor(credit$credit_history,
+  levels = c("A30", "A31", "A32", "A33", "A34"),
+  labels = c("No credits / all paid", "All paid at this bank",
+             "Existing paid duly", "Past delay", "Critical / other credits"))
+
+#Purpose: the very small categories get the same label "Other"
+credit$purpose <- factor(credit$purpose,
+  levels = c("A40", "A41", "A42", "A43", "A44", "A45", "A46", "A48", "A49", "A410"),
+  labels = c("New car", "Used car", "Furniture", "Radio/TV", "Other", "Other",
+             "Education", "Other", "Business", "Other"))
+
+credit$savings <- factor(credit$savings,
+  levels = c("A61", "A62", "A63", "A64", "A65"),
+  labels = c("Below 100 DM", "100 to 500 DM", "500 to 1000 DM",
+             "1000 DM or more", "Unknown / none"))
+
+credit$employment <- factor(credit$employment,
+  levels = c("A71", "A72", "A73", "A74", "A75"),
+  labels = c("Unemployed", "Below 1 year", "1 to 4 years", "4 to 7 years",
+             "7 years or more"))
+
+credit$personal_status_sex <- factor(credit$personal_status_sex,
+  levels = c("A91", "A92", "A93", "A94"),
+  labels = c("Male divorced/separated", "Female divorced/married",
+             "Male single", "Male married/widowed"))
+
+credit$other_debtors <- factor(credit$other_debtors,
+  levels = c("A101", "A102", "A103"),
+  labels = c("None", "Co-applicant", "Guarantor"))
+
+credit$property <- factor(credit$property,
+  levels = c("A121", "A122", "A123", "A124"),
+  labels = c("Real estate", "Savings / insurance", "Car / other", "Unknown / none"))
+
+credit$other_plans <- factor(credit$other_plans,
+  levels = c("A141", "A142", "A143"),
+  labels = c("Bank", "Stores", "None"))
+
+credit$housing <- factor(credit$housing,
+  levels = c("A151", "A152", "A153"),
+  labels = c("Rent", "Own", "Free"))
+
+credit$job <- factor(credit$job,
+  levels = c("A171", "A172", "A173", "A174"),
+  labels = c("Unskilled non-resident", "Unskilled resident", "Skilled",
+             "Management"))
+
+credit$telephone <- factor(credit$telephone,
+  levels = c("A191", "A192"), labels = c("No", "Yes"))
+
+credit$foreign_worker <- factor(credit$foreign_worker,
+  levels = c("A201", "A202"), labels = c("Yes", "No"))
+
+#Credit amount in thousands of DM, so the odds ratios are easier to read
+credit$credit_amount <- credit$credit_amount / 1000
+
+#Checking the results
+str(credit)
+table(credit$purpose)
+round(prop.table(table(credit$default)) * 100, 2)
+
+# Review numerical ranges and summaries
+summary(credit[, c("duration", "credit_amount", "age")])
+
+#Handling Outliers
+#The credit amount has a maximum much higher than the median, so it is right-
+#skewed. These are real credits and not errors, so I keep them. The decision tree
+#is not affected by extreme values because it splits on thresholds.
+
+```
+
+```{r, Exploratory Data Analysis (EDA)}
+
+#Exploratory Data Analysis (EDA)
+
+library(ggplot2)
+library(dplyr)
+
+# Apply a simple theme to all plots
+theme_set(theme_minimal(base_size = 12))
+
+# Same colors for the outcome in every plot
+default_colors <- c("No" = "steelblue", "Yes" = "firebrick")
+
+# Creating a copy for plotting (credit stays untouched)
+eda <- credit
+
+#1. Target variable: class balance
+ggplot(eda, aes(x = default, fill = default)) +
+  geom_bar(show.legend = FALSE) +
+  geom_text(stat = "count", aes(label = after_stat(count)), vjust = -0.5) +
+  scale_fill_manual(values = default_colors) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(title = "Applicants by Credit Risk",
+       x = "Bad credit risk (default)",
+       y = "Number of applicants")
+
+#Baseline: accuracy of always predicting "No" (approve everybody)
+baseline_acc <- max(prop.table(table(credit$default)))
+round(baseline_acc * 100, 2)
+
+#Only 300 of the 1,000 applicants are bad risks. Approving everybody is right 70%
+#of the time, so accuracy alone can be misleading.
+
+#2. Bad-risk rate by checking account status
+check_rates <- aggregate(default == "Yes" ~ checking_status, data = eda, FUN = mean)
+names(check_rates) <- c("checking_status", "bad_rate")
+round_df <- check_rates
+round_df$bad_rate <- round(round_df$bad_rate, 3)
+round_df
+
+ggplot(check_rates, aes(x = checking_status, y = bad_rate)) +
+  geom_col(fill = "steelblue") +
+  scale_y_continuous(labels = scales::label_percent()) +
+  labs(title = "Bad Credit Rate by Checking Account Status",
+       x = "Checking account status",
+       y = "Share of bad credit risks")
+
+#The checking account is the clearest signal. About 49% of the applicants with a
+#balance below 0 DM are bad risks, vs. about 12% of those with no checking account.
+
+#3. Bad-risk rate by duration of the credit
+eda$duration_group <- cut(eda$duration, breaks = c(0, 12, 18, 24, 72))
+
+duration_rates <- aggregate(default == "Yes" ~ duration_group, data = eda, FUN = mean)
+names(duration_rates) <- c("duration_group", "bad_rate")
+round_df <- duration_rates
+round_df$bad_rate <- round(round_df$bad_rate, 3)
+round_df
+
+ggplot(duration_rates, aes(x = duration_group, y = bad_rate)) +
+  geom_col(fill = "steelblue") +
+  scale_y_continuous(labels = scales::label_percent()) +
+  labs(title = "Bad Credit Rate by Duration of the Credit",
+       x = "Duration (months)",
+       y = "Share of bad credit risks")
+
+#Longer credits are riskier: about 21% of the credits of 12 months or less are bad
+#risks, vs. about 44% of the credits longer than 24 months.
+
+#4. Bad-risk rate by credit history
+history_rates <- aggregate(default == "Yes" ~ credit_history, data = eda, FUN = mean)
+names(history_rates) <- c("credit_history", "bad_rate")
+round_df <- history_rates
+round_df$bad_rate <- round(round_df$bad_rate, 3)
+round_df
+
+ggplot(history_rates, aes(x = credit_history, y = bad_rate)) +
+  geom_col(fill = "steelblue") +
+  scale_y_continuous(labels = scales::label_percent()) +
+  theme(axis.text.x = element_text(angle = 20, hjust = 1)) +
+  labs(title = "Bad Credit Rate by Credit History",
+       x = "Credit history",
+       y = "Share of bad credit risks")
+
+#This one is surprising: the "critical / other credits" group has the lowest rate
+#(about 17%) and two small groups have the highest (about 62% and 57%, with 40 and
+#49 applicants). It is an association, not a cause, and it may reflect how the
+#bank approved clients in the past.
+
+#5. Bad-risk rate by savings
+savings_rates <- aggregate(default == "Yes" ~ savings, data = eda, FUN = mean)
+names(savings_rates) <- c("savings", "bad_rate")
+round_df <- savings_rates
+round_df$bad_rate <- round(round_df$bad_rate, 3)
+round_df
+
+ggplot(savings_rates, aes(x = savings, y = bad_rate)) +
+  geom_col(fill = "steelblue") +
+  scale_y_continuous(labels = scales::label_percent()) +
+  theme(axis.text.x = element_text(angle = 20, hjust = 1)) +
+  labs(title = "Bad Credit Rate by Savings",
+       x = "Savings account / bonds",
+       y = "Share of bad credit risks")
+
+#Applicants with less than 100 DM in savings have a rate of about 36%, vs. about
+#12.5% for those with 1000 DM or more.
+
+#6. Bad-risk rate by age group
+eda$age_group <- cut(eda$age, breaks = c(0, 25, 35, 50, 100), right = FALSE,
+                     labels = c("Under 25", "25-34", "35-49", "50 and over"))
+
+age_rates <- aggregate(default == "Yes" ~ age_group, data = eda, FUN = mean)
+names(age_rates) <- c("age_group", "bad_rate")
+round_df <- age_rates
+round_df$bad_rate <- round(round_df$bad_rate, 3)
+round_df
+
+ggplot(age_rates, aes(x = age_group, y = bad_rate)) +
+  geom_col(fill = "steelblue") +
+  scale_y_continuous(labels = scales::label_percent()) +
+  labs(title = "Bad Credit Rate by Age Group",
+       x = "Age group",
+       y = "Share of bad credit risks")
+
+#Younger applicants have a higher rate: about 41% under 25, vs. about 23% at 35 to
+#49. Age is a sensitive variable, so I come back to it in Responsible AI.
+```
+
+```{r, Data Modeling & Analysis}
+
+#Data Modeling & Analysis
+
+#MODEL SELECTION
+#1. Logistic regression: simple and easy to explain, because each coefficient is
+#   an odds ratio. It uses all the variables together.
+#2. Decision tree: it makes simple rules that a loan officer can read.
+#The trade-off to discuss is how much each model finds vs. how easy it is to
+#explain.
+
+#Splitting Process (80% training / 20% testing)
+#The same training and testing sets are used for both models, so that the
+#comparison is fair. strata keeps the same share of bad risks in both sets.
+library(tidymodels)
+
+set.seed(123)
+credit_split <- initial_split(credit, prop = 0.8, strata = default)
+credit_train <- training(credit_split)
+credit_test <- testing(credit_split)
+
+nrow(credit_train)
+nrow(credit_test)
+
+# Verify the proportions of "Yes" in both sets
+round(prop.table(table(credit_train$default)), 4)
+round(prop.table(table(credit_test$default)), 4)
+
+#Function to calculate every performance measure with the same rules for both models.
+#"Yes" (bad risk) is the group being measured (event_level = "second").
+#A client is predicted as bad risk when the predicted probability is at least the
+#cut-off.
+to_class <- function(prob, cutoff = 0.5) {
+  factor(ifelse(prob >= cutoff, "Yes", "No"), levels = c("No", "Yes"))}
+
+get_metrics <- function(truth, prob, model_name, cutoff = 0.5) {
+  pred <- to_class(prob, cutoff)
+  data.frame(model = model_name,
+             cutoff = round(cutoff, 3),
+             accuracy = accuracy_vec(truth, pred),
+             precision = precision_vec(truth, pred, event_level = "second"),
+             recall = recall_vec(truth, pred, event_level = "second"),
+             f1 = f_meas_vec(truth, pred, event_level = "second"),
+             auc = roc_auc_vec(truth, prob, event_level = "second"))}
+
+#Table where the test predictions of each model will be saved
+results <- data.frame(truth = credit_test$default)
+
+#Cross-validation folds (used to tune the tree)
+set.seed(123)
+folds <- vfold_cv(credit_train, v = 5, strata = default)
+```
+
+```{r, Logistic Regression}
+
+#Model 1: Logistic Regression
+
+logit_model <- glm(default ~ ., data = credit_train, family = "binomial")
+summary(logit_model)
+
+#Odds ratios: values above 1 increase the odds of bad risk, values below 1
+#decrease them (compared with the first category of each variable).
+#The table is sorted so the biggest effects come first (top 10).
+odds_ratios <- data.frame(odds_ratio = round(exp(coef(logit_model)), 3))
+odds_ratios <- odds_ratios[rownames(odds_ratios) != "(Intercept)", , drop = FALSE]
+head(odds_ratios[order(-abs(log(odds_ratios$odds_ratio))), , drop = FALSE], 10)
+
+#Predicted probability of bad risk on the test set
+logit_prob <- predict(logit_model, newdata = credit_test, type = "response")
+results$logit <- logit_prob
+
+# Confusion matrix and performance with a cut-off of 0.5
+table(Predicted = to_class(logit_prob), Actual = credit_test$default)
+round(get_metrics(credit_test$default, logit_prob, "Logistic Regression")[, -1], 3)
+
+#Model 1b: Logistic Regression with Stepwise Variable Selection
+
+step_model <- stats::step(logit_model, direction = "both", trace = 0)
+summary(step_model)
+
+#Variables kept and removed by the stepwise procedure
+attr(terms(step_model), "term.labels")
+setdiff(attr(terms(logit_model), "term.labels"), attr(terms(step_model), "term.labels"))
+
+#AIC of both models (lower is better)
+AIC(logit_model, step_model)
+
+#Odds ratios of the stepwise model (top 10 biggest effects, same rule as before)
+step_odds_ratios <- data.frame(odds_ratio = round(exp(coef(step_model)), 3))
+step_odds_ratios <- step_odds_ratios[rownames(step_odds_ratios) != "(Intercept)", , drop = FALSE]
+head(step_odds_ratios[order(-abs(log(step_odds_ratios$odds_ratio))), , drop = FALSE], 10)
+
+#Predicted probability of bad risk on the test set
+step_prob <- predict(step_model, newdata = credit_test, type = "response")
+results$logit_step <- step_prob
+
+# Confusion matrix and performance with a cut-off of 0.5
+table(Predicted = to_class(step_prob), Actual = credit_test$default)
+round(get_metrics(credit_test$default, step_prob, "Logistic Regression (Stepwise)")[, -1], 3)
+```
+
+```{r, Decision Tree}
+
+#Model 2: Decision Tree
+
+# Tune the tree (cross-validation on the training set only)
+#I tune tree_depth (how many levels the tree can have) and cost_complexity (a
+#penalty for adding more splits). The depth is limited to 5 so the tree stays
+#small enough to read.
+tune_spec <- decision_tree(tree_depth = tune(),
+                           cost_complexity = tune()) %>%
+  set_mode("classification") %>%
+  set_engine("rpart")
+
+tree_grid <- grid_regular(cost_complexity(range = c(-6, -2)),
+                          tree_depth(range = c(2L, 5L)),
+                          levels = 4)
+tree_grid
+
+set.seed(123)
+tune_results <- tune_grid(tune_spec,
+                          default ~ .,
+                          resamples = folds,
+                          grid = tree_grid,
+                          metrics = metric_set(roc_auc))
+
+autoplot(tune_results)
+
+# Select the best hyperparameters and build the final tree
+final_params <- select_best(tune_results, metric = "roc_auc")
+final_params
+
+best_spec <- finalize_model(tune_spec, final_params)
+final_tree <- fit(best_spec, default ~ ., data = credit_train)
+
+# Plot of the final tree: each box is a group of applicants
+library(rpart.plot)
+rpart.plot(final_tree$fit, roundint = FALSE)
+
+# Predicted probability of bad risk on the test set
+tree_prob <- predict(final_tree, new_data = credit_test, type = "prob")$.pred_Yes
+results$tree <- tree_prob
+
+# Confusion matrix and performance with a cut-off of 0.5
+table(Predicted = to_class(tree_prob), Actual = credit_test$default)
+round(get_metrics(credit_test$default, tree_prob, "Decision Tree")[, -1], 3)
+
+# Most important variables
+tree_importance <- sort(final_tree$fit$variable.importance, decreasing = TRUE)
+round(head(tree_importance, 8), 1)
+
+```
+
+```{r, Evaluation}
+
+#Evaluation: technical metrics and business trade-offs
+
+#THE COST OF MISTAKES
+#The model can make two kinds of mistakes, and they do not cost the same:
+#Missed default: we approve a client who does not pay. It costs 5.
+#False alarm: we reject a client who would have paid. It costs 1.
+#The cost per applicant is the total cost of the mistakes divided by the number
+#of applicants.
+cost_per_applicant <- function(truth, pred) {
+  (5 * sum(truth == "Yes" & pred == "No") + 1 * sum(truth == "No" & pred == "Yes")) /
+    length(truth)}
+
+#THE CUT-OFF
+#The model gives each client a probability of being a bad risk. If the probability
+#is at least the cut-off, we flag the client as bad risk (reject).
+#0.5 is the usual cut-off, but here a missed default costs 5 times more than a
+#false alarm, so it is better to flag more clients. Rejecting a client is cheaper
+#than approving when the probability of default is more than 1/6 (about 0.17), so
+#I also use 1/6 as the cut-off.
+1 / 6
+
+#Two simple strategies as a reference (cost per applicant on the testing set)
+all_no <- factor(rep("No", nrow(results)), levels = c("No", "Yes"))
+all_yes <- factor(rep("Yes", nrow(results)), levels = c("No", "Yes"))
+
+round(c(approve_everyone = cost_per_applicant(results$truth, all_no),
+        reject_everyone = cost_per_applicant(results$truth, all_yes)), 3)
+
+#Results with the 0.5 cut-off
+results_05 <- rbind(get_metrics(results$truth, results$logit, "Logistic Regression", 0.5),
+                    get_metrics(results$truth, results$logit_step, "Logistic Regression (Stepwise)", 0.5),
+                    get_metrics(results$truth, results$tree, "Decision Tree", 0.5))
+results_05$cost <- c(cost_per_applicant(results$truth, to_class(results$logit, 0.5)),
+                     cost_per_applicant(results$truth, to_class(results$logit_step, 0.5)),
+                     cost_per_applicant(results$truth, to_class(results$tree, 0.5)))
+results_05[, -1] <- round(results_05[, -1], 3)
+results_05
+
+#Results with the cost-based cut-off (1/6)
+results_16 <- rbind(get_metrics(results$truth, results$logit, "Logistic Regression", 1 / 6),
+                    get_metrics(results$truth, results$logit_step, "Logistic Regression (Stepwise)", 1 / 6),
+                    get_metrics(results$truth, results$tree, "Decision Tree", 1 / 6))
+results_16$cost <- c(cost_per_applicant(results$truth, to_class(results$logit, 1 / 6)),
+                     cost_per_applicant(results$truth, to_class(results$logit_step, 1 / 6)),
+                     cost_per_applicant(results$truth, to_class(results$tree, 1 / 6)))
+results_16[, -1] <- round(results_16[, -1], 3)
+results_16
+
+#Confusion matrices with the cost-based cut-off (rows = predicted, columns = actual)
+table(Predicted = to_class(results$logit, 1 / 6), Actual = results$truth)
+table(Predicted = to_class(results$logit_step, 1 / 6), Actual = results$truth)
+table(Predicted = to_class(results$tree, 1 / 6), Actual = results$truth)
+
+#How to read the cost: it is the average cost per applicant, so lower is better.
+#- If a model costs less than "reject everyone", it is better than refusing all
+#  credit.
+#- If a model costs less than "approve everyone", it is better than having no model.
+#The testing set is small, so the order of the models could change with another
+#split.
+```
+
+```{r, Deployment}
+
+#Deployment & Monitoring Plan
+
+#The model would score each application when it arrives and show the probability of
+#bad risk. At first, it would run next to the current process without making any
+#decisions, so the bank can see how it works before trusting it.
+
+#Every week, the bank would check two things. First, whether the new applicants look
+#like the ones used to train the model. This is measured with the PSI (Population
+#Stability Index), a number that shows how different the current applicants are. If
+#it is above 0.25, the data or the process that feeds the model should be checked.
+#Second, the approval rate. If it changes by more than 5 points, the cut-off should
+#be reviewed.
+
+#Every month, the bank would check three more things. First, the real performance,
+#which means whether the clients paid or not. If recall or the cost per applicant
+#gets clearly worse, the model should be retrained or replaced by the old one.
+#Second, fairness: the reject rate of each group of clients. If the rate of a group
+#keeps growing, the case should go to the model risk team. Third, the human
+#overrides, which are the times when an employee changes the decision of the model.
+#If there are many overrides in the same direction, the model and the rules should
+#be reviewed.
+
+#The real result (paid or not paid) takes months to be known, so changes in the
+#applicants are the first warning that something is wrong.
+```
+
+```{r, Responsible AI}
+
+#Responsible AI
+
+#1. BIAS
+#Some variables in this data are sensitive: sex and marital status, age and foreign
+#worker. Here I check age. I compare applicants under 25 with applicants 25 and over:
+#how often the two logistic regressions (cut-off 1/6) would reject them, and how
+#often they are really bad risks.
+
+#Bias check for both logistic regressions
+bias_data <- data.frame(
+  age_group = ifelse(credit_test$age < 25, "Under 25", "25 and over"),
+  predicted_reject = to_class(results$logit, 1 / 6) == "Yes",
+  predicted_reject_step = to_class(results$logit_step, 1 / 6) == "Yes",
+  really_bad = credit_test$default == "Yes")
+
+bias_table <- bias_data %>%
+  group_by(age_group) %>%
+  summarise(applicants = n(),
+            reject_rate_logit = round(mean(predicted_reject), 3),
+            reject_rate_stepwise = round(mean(predicted_reject_step), 3),
+            real_bad_rate = round(mean(really_bad), 3))
+bias_table
+
+#The full model rejects the under-25 group more often (69% vs. 56%). The stepwise
+#model, which does not use age, rejects both groups at almost the same rate (59% vs.
+#60%). The under-25 group is small, so this table is only a warning, not proof.
+
+#2. EXPLAINABILITY
+#- Logistic regression: the odds ratios show how each variable changes the odds of
+#  bad risk.
+#- Decision tree: the tree plot shows the exact rules, so the path of one
+#  applicant gives the reasons for a decision, like the reasons in a rejection
+#  letter.
+
+#3. SECURITY AND PRIVACY
+#- Keep only the variables the model needs, and remove names and IDs.
+#- Encrypt the data and give access only to the people who need it.
+#- Limit and record who uses the scoring service, and keep versions of the data
+#  and the model.
+
+#4. HUMAN OVERSIGHT
+#- Low risk: automatic approval.
+#- Middle risk: a loan officer reviews the application.
+#- High risk: the model recommends declining and a person confirms it.
+#- Clients can appeal, and the overrides are recorded and reviewed.
+
+```
+
+```{r, Visualization & Reporting}
+
+#Visualization & Reporting
+
+#1. Performance of the models side by side, for both cut-offs
+perf <- rbind(results_05, results_16)
+perf$cutoff_label <- ifelse(perf$cutoff == 0.5, "Cut-off 0.5", "Cut-off 1/6 (about 0.17)")
+
+perf_long <- pivot_longer(perf, cols = c(accuracy, precision, recall, f1, auc),
+                          names_to = "measure", values_to = "value")
+perf_long$measure <- factor(perf_long$measure,
+                            levels = c("accuracy", "precision", "recall", "f1", "auc"))
+
+ggplot(perf_long, aes(x = measure, y = value, fill = model)) +
+  geom_col(position = "dodge") +
+  facet_wrap(~ cutoff_label) +
+  scale_y_continuous(labels = scales::label_percent(), limits = c(0, 1)) +
+  labs(title = "Model Performance on the Testing Set",
+       subtitle = "Approving everybody has an accuracy of about 70%",
+       x = NULL,
+       y = "Performance",
+       fill = "Model")
+
+#2. ROC curves of the models
+results_long <- pivot_longer(results, cols = -truth, names_to = "model", values_to = "prob")
+
+results_long %>%
+  group_by(model) %>%
+  roc_curve(truth = truth, prob, event_level = "second") %>%
+  autoplot() +
+  labs(title = "ROC Curves of the Models")
+
+#3. Confusion matrices of the models, for both cut-offs
+make_cm <- function(prob, cutoff, model_name) {
+  cm <- as.data.frame(table(Predicted = to_class(prob, cutoff), Actual = results$truth))
+  cm$model <- model_name
+  cm$cutoff <- ifelse(cutoff == 0.5, "Cut-off 0.5", "Cut-off 1/6")
+  cm}
+
+cm_all <- rbind(make_cm(results$logit, 0.5, "Logistic Regression"),
+                make_cm(results$logit, 1 / 6, "Logistic Regression"),
+                make_cm(results$logit_step, 0.5, "Logistic Regression (Stepwise)"),
+                make_cm(results$logit_step, 1 / 6, "Logistic Regression (Stepwise)"),
+                make_cm(results$tree, 0.5, "Decision Tree"),
+                make_cm(results$tree, 1 / 6, "Decision Tree"))
+
+ggplot(cm_all, aes(x = Actual, y = Predicted, fill = Freq)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = Freq), size = 5) +
+  facet_grid(cutoff ~ model, labeller = labeller(model = label_wrap_gen(15))) +
+  scale_fill_gradient(low = "white", high = "steelblue") +
+  labs(title = "Confusion Matrices on the Testing Set",
+       subtitle = "Yes = bad credit risk",
+       x = "Actual outcome",
+       y = "Predicted outcome",
+       fill = "Applicants")
+
+#4. Cost per applicant of each strategy
+cost_compare <- data.frame(
+  strategy = c("Approve everyone", "Reject everyone",
+               paste(results_05$model, "(0.5)"),
+               paste(results_16$model, "(1/6)")),
+  cost = c(cost_per_applicant(results$truth, all_no),
+           cost_per_applicant(results$truth, all_yes),
+           results_05$cost, results_16$cost))
+
+ggplot(cost_compare, aes(x = reorder(strategy, cost), y = cost)) +
+  geom_col(fill = "steelblue") +
+  geom_text(aes(label = round(cost, 2)), hjust = -0.1, size = 3) +
+  coord_flip() +
+  labs(title = "Average Cost per Applicant on the Testing Set",
+       subtitle = "Lower is better. A missed default costs 5 and a false alarm costs 1",
+       x = NULL,
+       y = "Average cost per applicant")
+```
+
+```{r, Insights & Recommendations}
+
+#Insights & Recommendations
+
+#Insights
+
+#1. The more important variables are the checking account, the savings and the duration
+#of the credit. About 49% of the applicants with a negative balance are bad risks, vs.
+#12% of those with no checking account. Credits longer than 24 months are bad risks
+#44% of the time, vs. 21% for credits of 12 months or less. The logistic regression
+#agrees, no checking account, large savings or a guarantor have much lower odds of
+#bad risk.
+
+#2. The logistic regression is better than the decision tree. Its AUC is 0.84, vs.
+#0.83 for the stepwise version and 0.74 for the tree, and its cost is lower with
+#both cut-offs. At 0.5, all the models miss half or more of the bad risks (recall
+#between 42% and 53%).
+
+#3. The stepwise procedure removed 8 of the 20 variables (including age) and gave a
+#simpler model with almost the same results. Out of 200 applicants, it has only 1
+#more missed default and 5 more false alarms than the full model. For this case,
+#it could be a better model compared to the original logistic regression, since it
+#is easier to explain and gives almost the same results.
+
+#4. The cost of mistakes changes the best cut-off. With 0.5, every model costs more
+#per applicant than rejecting everybody (0.70). With 1/6, every model costs less, and
+#the logistic regression has the lowest cost (0.43, vs. 0.775 with 0.5). Approving
+#everybody costs 1.50. The price is more false alarms: the model rejects 58% of the
+#applicants, while only 30% are really bad risks. Recall goes from 53% to 92%, but
+#precision falls from 68% to 47%, the good applicants rejected go from 15 to 61, and
+#accuracy drops to 67%, below the baseline of 70%.
+
+#5. Bias check: The logistic regression rejects 69% of the applicants under 25 and
+#56% of those 25 and over, while their real bad rates are 38% and 29%. The gap in
+#rejections (13 points) is bigger than the gap in real bad rates (9 points). Age
+#itself has almost no effect in the model, so the gap probably comes from variables
+#related to age. The stepwise model, which does not use age, rejects both groups at
+#almost the same rate (59% and 60%). Only 32 applicants are under 25, so this is a
+#warning and not proof. Both models still use foreign worker (one of the largest
+#effects, with an uncertain estimate) and personal status and sex, which are
+#sensitive variables.
+
+#6. The results are okay, but no great. The testing set is small (200 applicants,
+#60 bad risks), so the numbers can change with another split. The costs of 5 and
+#1 come from the dataset documentation, not from Capital One.
+
+#Recommendations
+
+#1. Capital One can use the model to support the decision and improve efficiency,
+#but with some exceptions. It can approve the low-risk applicants, send the middle
+#ones to a loan officer, and have a person confirm every rejection.
+
+#2. Do not use the default 0.5, instead, choose the cut-off with the cost of each
+#mistake (1/6), which cuts the cost by about 45%. It rejects 58% of the applicants,
+#so the bank should check that it can handle this, and review the cut-off when the
+#costs change.
+
+#3. Use the logistic regression as the main model, since it performs better than
+#the decision tree. The stepwise version is the better choice since it is a simpler
+#model. It uses 12 variables instead of 20, performs almost the same, and rejects
+#both age groups at a similar rate. The decision tree can still explain the main rules
+#(checking account, savings and duration) to the loan officers.
+
+#4. Keep sex, marital status, age and foreign worker out of a real model (review it
+#with compliance) and keep checking the reject rate by group. The models here use
+#them, so a real version should be built without them and tested again. This is to
+#help to avoid bias, and try to avoid a problem like in the Amazon case.
+
+#5. Monitor the model with the plan in the Deployment section.
+
+#Limitations
+
+#1. The results show association, not cause and effect.
+#2. The data is 1,000 applicants of one German bank from the 1990s, so it does not
+#describe Capital One's customers today. Capital One's real models and data are not
+#public, and the design here is my own proposal based on the German data, but it could
+#be used by Capital One.
+#3. The costs come from the dataset documentation and are not Capital One's real
+#costs.
+#4. The testing set is small (200 applicants, 60 bad risks), so the results can
+#change with another split.
+#5. The variables of the stepwise model were chosen with the training set, so its
+#p-values are a bit optimistic.
+```
+
+```{r, References}
+
+#References
+
+#Hofmann, H. (1994). Statlog (German Credit Data) [Dataset]. UCI Machine Learning
+#Repository. https://doi.org/10.24432/C5NC77
+#(Variable descriptions and cost matrix: german.doc, included with the dataset.)
+
+#Davenport, T. H., & Mittal, N. (2023). All-in on AI: How smart companies win big
+#with artificial intelligence. Harvard Business Review Press. Chapter 6,
+#Industry Use Cases.
+
+#Capital One Tech. AI & ML in banking with humans at the center.
+#https://www.capitalone.com/tech/machine-learning/
+
+#Capital One Tech. How AI is transforming financial services.
+#https://www.capitalone.com/tech/ai/transforming-financial-services/
+
+#Capital One Science. AI research. https://capitalone.science/research/
+
+```

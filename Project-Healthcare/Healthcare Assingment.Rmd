@@ -1,0 +1,623 @@
+---
+title: "Healthcare Assingment"
+author: "Sebastian Castro"
+date: "2026-11-21"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r, Define Objectives}
+
+#Define Objectives
+
+#Business Problem: When a patient has a breast lump, a doctor will take a few cells
+#and pass it to the pathologist. The pathologist has to examine the cells and decide
+#if the tumor is benign (non-cancerous) or malignant (cancerous). Missing a malignant
+#tumor delays the treatment and puts on risk to the patient, while sending a benign
+#tumor for extra review cost time and money. According to the industry cases, AI can
+#be use in healthcare to assist the physicians, for example with computer-assisted
+#diagnosis and digital pathology, where it helps to preclassify the images and prioritize
+#the work. This project builds a more simple version of that idea with data from digitized
+#FNA images.
+
+#Business Questions
+#1. Which measurements of the cell are most associated with a malignant tumor?
+#2. Can logistic regression and/or random forest classify a tumor as benign or
+#malignant using the measurements of the image?
+#3. Which model works better, and what is the trade-off between finding more
+#malignant tumors and creating false alarms?
+
+#Main Goals
+#Build and compare 2 types of classification model (Logistic Regression vs Random Forest),
+#and recommend how a pathology office could use them to decide which samples review
+#first. About 62.7% of the tumors are benign, so a model that always answers "Benign"
+#is right 62.7% of the time. The models must beat this baseline, and they are compared
+#with precision, recall, F1 and AUC, not only accuracy. Here recall is the most important
+#measure, because a missed malignant tumor is the most costly mistake.
+```
+
+```{r, Data Collection & Understanding}
+
+#Data Collection & Understanding
+
+#The data is the Breast Cancer Wisconsin (Diagnostic) dataset from the UCI Machine
+#Learning Repository. It has 569 patients. The target was confirmed by the diagnosis
+#(B = benign, M = malignant).
+
+#Variables Explanation
+#ID NUMBER: identifies the patient (not used for the models)
+#OUTPUT VARIABLE: diagnosis (Benign / Malignant)
+#10 MEASUREMENTS of the cell nuclei, calculated for each image:
+# radius (mean distance from the center to the perimeter)
+# texture (standard deviation of the gray-scale values)
+# perimeter
+# area
+# smoothness (local variation in radius lengths)
+# compactness (perimeter^2 / area - 1)
+# concavity (severity of the concave portions of the contour)
+# concave_points (number of concave portions of the contour)
+# symmetry
+# fractal_dimension ("coastline approximation" - 1)
+#For each measurement, the dataset has 3 versions: the mean (_mean), the standard
+#error (_se) and the "worst" value, which is the mean of the 3 largest values
+#(_worst). That gives 30 numeric variables.
+
+#Dataset
+
+cancer <- read.csv("C:/Users/sebas/OneDrive/Desktop/Projects/Project Healthcare/wdbc.data",
+                   header = FALSE)
+
+base_names <- c("radius", "texture", "perimeter", "area", "smoothness",
+                "compactness", "concavity", "concave_points", "symmetry",
+                "fractal_dimension")
+new_names <- c("id", "diagnosis",
+               paste0(base_names, "_mean"),
+               paste0(base_names, "_se"),
+               paste0(base_names, "_worst"))
+colnames(cancer) <- new_names
+
+# Number of observations and variables
+dim(cancer)
+
+# Storage types and sample values
+str(cancer)
+
+# Preview the first six observations (first 8 columns)
+head(cancer[, 1:8])
+
+# Number of patients in each outcome category
+table(cancer$diagnosis)
+
+# Percentage in each outcome category
+round(prop.table(table(cancer$diagnosis)) * 100, 2)
+
+# Check for missing values
+sum(is.na(cancer))
+
+# Count rows that are identical in everything except the ID
+sum(duplicated(cancer[, -1]))
+
+# Summary of the 10 "mean" measurements
+summary(cancer[, 3:12])
+```
+
+```{r, Data Cleaning & Preparation}
+
+#Data Cleaning & Preparation
+
+#Handling missing values and duplicates
+#There are no missing values and no duplicated rows, according to the checks above
+#(and the documentation of the dataset). Nothing has to be removed.
+
+#The ID only identifies each patient, it does not help to predict, so it is removed
+cancer$id <- NULL
+
+#Target variable as factor. The second level, "Malignant", is the group that the
+#models try to find.
+cancer$diagnosis <- factor(cancer$diagnosis, levels = c("B", "M"),
+                           labels = c("Benign", "Malignant"))
+
+#Choosing the variables for the models
+#The dataset has 30 numeric variables, and many of them measure almost the same
+#thing. To keep the models simple and easy to explain, I only use the 10 "mean"
+#measurements. Among them, some are almost the same variable:
+round(cor(cancer[, c("radius_mean", "perimeter_mean", "area_mean")]), 2)
+round(cor(cancer$concavity_mean, cancer$concave_points_mean), 2)
+
+#Radius, perimeter and area have correlations of 0.99 or more, because the three of
+#them describe the size of the nucleus. I keep only the radius, which is the
+#simplest one. Concavity and concave points have a correlation of about 0.92, so I
+#keep concave points, which is more related to the diagnosis.
+#Using almost identical variables together makes the logistic regression
+#unstable, and it adds no information.
+#To keep things simple, I decided to not use "_se" and "_worst" versions in this analysis.
+predictors <- c("radius_mean", "texture_mean", "smoothness_mean",
+                "compactness_mean", "concave_points_mean", "symmetry_mean",
+                "fractal_dimension_mean")
+
+cancer_model <- cancer[, c("diagnosis", predictors)]
+
+#Checking the results
+str(cancer_model)
+round(prop.table(table(cancer_model$diagnosis)) * 100, 2)
+
+#Handling Outliers
+#Some variables, like radius and concave points, have a few large values in the
+#malignant tumors. They are real measurements and not errors, so I keep them.
+#The random forest is not affected by extreme values because it splits on thresholds.
+#The logistic regression can be more sensitive to them, which is checked with the test set.
+
+```
+
+```{r, Exploratory Data Analysis}
+
+#Exploratory Data Analysis (EDA)
+library(ggplot2)
+library(dplyr)
+
+# Apply a simple theme to all plots
+theme_set(theme_minimal(base_size = 12))
+
+# Same colors for the outcome in every plot
+diag_colors <- c("Benign" = "steelblue", "Malignant" = "firebrick")
+
+#1. Target variable: class balance
+ggplot(cancer_model, aes(x = diagnosis, fill = diagnosis)) +
+  geom_bar(show.legend = FALSE) +
+  geom_text(stat = "count", aes(label = after_stat(count)), vjust = -0.5) +
+  scale_fill_manual(values = diag_colors) +
+  labs(title = "Patients by Diagnosis",
+       x = "Diagnosis",
+       y = "Number of patients")
+
+#Baseline: accuracy of always predicting "Benign"
+baseline_acc <- max(prop.table(table(cancer_model$diagnosis)))
+round(baseline_acc * 100, 2)
+
+#There are 357 benign and 212 malignant tumors (62.7% / 37.3%). The classes are
+#somewhat imbalanced, so accuracy alone can be misleading.
+
+#2. Average of each measurement by diagnosis
+class_means <- aggregate(. ~ diagnosis, data = cancer_model, FUN = mean)
+class_means[, -1] <- round(class_means[, -1], 4)
+class_means
+
+#Malignant tumors have larger and more irregular nuclei: the average radius is 17.5
+#vs. 12.1 in the benign ones, the concave points are 0.088 vs. 0.026 and the
+#compactness is 0.145 vs. 0.080. Fractal dimension is the same in both groups
+#(0.063), so it does not separate the diagnosis.
+
+#3. Radius by diagnosis
+ggplot(cancer_model, aes(x = diagnosis, y = radius_mean, fill = diagnosis)) +
+  geom_boxplot(outlier.alpha = 0.4, show.legend = FALSE) +
+  scale_fill_manual(values = diag_colors) +
+  labs(title = "Mean Radius by Diagnosis",
+       x = "Diagnosis",
+       y = "Mean radius")
+
+#The malignant tumors have a higher radius in general, and the two groups only
+#overlap in a small part of the range.
+
+#4. Concave points by diagnosis
+ggplot(cancer_model, aes(x = diagnosis, y = concave_points_mean, fill = diagnosis)) +
+  geom_boxplot(outlier.alpha = 0.4, show.legend = FALSE) +
+  scale_fill_manual(values = diag_colors) +
+  labs(title = "Mean Concave Points by Diagnosis",
+       x = "Diagnosis",
+       y = "Mean concave points")
+
+#Concave points is the variable that separates the diagnosis the most. The
+#benign tumors are concentrated in low values, and the malignant ones are higher
+#and more spread out.
+
+#5. Texture by diagnosis
+ggplot(cancer_model, aes(x = texture_mean, fill = diagnosis)) +
+  geom_density(alpha = 0.5) +
+  scale_fill_manual(values = diag_colors) +
+  labs(title = "Mean Texture by Diagnosis",
+       x = "Mean texture",
+       y = "Density",
+       fill = "Diagnosis")
+
+#Texture is higher in the malignant tumors (21.6 on average vs. 17.9), but the
+#two groups overlap a lot, so it is a weaker signal than radius or concave points.
+
+#6. Two key measurements together
+ggplot(cancer_model, aes(x = radius_mean, y = concave_points_mean, color = diagnosis)) +
+  geom_point(alpha = 0.6) +
+  scale_color_manual(values = diag_colors) +
+  labs(title = "Radius and Concave Points by Diagnosis",
+       x = "Mean radius",
+       y = "Mean concave points",
+       color = "Diagnosis")
+
+#Using the two measurements together separates the groups much better than using
+#only one of them: most benign tumors are in the lower-left corner and most
+#malignant ones are in the upper-right. A small group in the middle is mixed, and
+#those are the cases where the models will make mistakes.
+
+#7. Do the variables move together? Correlations
+round(cor(cancer_model[, predictors]), 2)
+
+#Association of each variable with the diagnosis (1 = malignant)
+diag_cor <- cor(cancer_model[, predictors],
+                as.numeric(cancer_model$diagnosis == "Malignant"))
+round(diag_cor[order(-abs(diag_cor[, 1])), , drop = FALSE], 2)
+
+#Concave points (0.78) and radius (0.73) have the strongest association with a
+#malignant tumor, followed by compactness (0.60), texture (0.42), smoothness
+#(0.36) and symmetry (0.33). Fractal dimension is about 0 (-0.01). Some predictors
+#are still correlated with each other (for example radius and concave points), so
+#the coefficients of the logistic regression have to be read with care.
+
+
+```
+
+```{r, Data Modeling & Analysis}
+
+#Data Modeling & Analysis
+
+#Splitting Process (80% training / 20% testing)
+#The same training and testing sets are used for both models, so that the
+#comparison is fair. strata keeps the same share of malignant tumors in both sets.
+library(tidymodels)
+
+set.seed(123)
+cancer_split <- initial_split(cancer_model, prop = 0.8, strata = diagnosis)
+cancer_train <- training(cancer_split)
+cancer_test <- testing(cancer_split)
+
+nrow(cancer_train)
+nrow(cancer_test)
+
+# Verify the proportions of "Malignant" in both sets
+round(prop.table(table(cancer_train$diagnosis)), 4)
+round(prop.table(table(cancer_test$diagnosis)), 4)
+
+#Function to calculate every performance measure with the same rules for all models.
+#"Malignant" is the group being measured (event_level = "second").
+#A patient is predicted as malignant when the predicted probability is at least the cut-off.
+to_class <- function(prob, cutoff = 0.5) {
+  factor(ifelse(prob >= cutoff, "Malignant", "Benign"),
+         levels = c("Benign", "Malignant"))}
+
+get_metrics <- function(truth, prob, model_name, cutoff = 0.5) {
+  pred <- to_class(prob, cutoff)
+  data.frame(model = model_name,
+             accuracy = accuracy_vec(truth, pred),
+             precision = precision_vec(truth, pred, event_level = "second"),
+             recall = recall_vec(truth, pred, event_level = "second"),
+             specificity = specificity_vec(truth, pred, event_level = "second"),
+             f1 = f_meas_vec(truth, pred, event_level = "second"),
+             auc = roc_auc_vec(truth, prob, event_level = "second"))}
+
+#Table where the test predictions of each model will be saved
+results <- data.frame(truth = cancer_test$diagnosis)
+
+#Cross-validation folds (used to tune and to check the random forest)
+set.seed(123)
+folds <- vfold_cv(cancer_train, v = 5, strata = diagnosis)
+```
+
+```{r, Logistic Regression}
+
+#Model 1: Logistic Regression
+
+logit_model <- glm(diagnosis ~ ., data = cancer_train, family = "binomial")
+summary(logit_model)
+
+#Odds ratios: values above 1 increase the odds of a malignant tumor, values below 1
+#decrease them. 
+train_sd <- sapply(cancer_train[, predictors], sd)
+odds_ratios <- data.frame(odds_ratio_per_1_sd =
+                            round(exp(coef(logit_model)[predictors] * train_sd), 2))
+odds_ratios[order(-odds_ratios$odds_ratio_per_1_sd), , drop = FALSE]
+
+#Predicted probability of a malignant tumor on the test set
+logit_prob <- predict(logit_model, newdata = cancer_test, type = "response")
+results$logit <- logit_prob
+
+# Confusion matrix and performance with a cut-off of 0.5
+table(Predicted = to_class(logit_prob), Actual = cancer_test$diagnosis)
+round(get_metrics(cancer_test$diagnosis, logit_prob, "Logistic Regression")[, -1], 3)
+
+
+#Model 1b: Logistic Regression with Stepwise Variable Selection
+
+step_model <- stats::step(logit_model, direction = "both", trace = 0)
+summary(step_model)
+
+#Measurements kept by the stepwise procedure
+step_predictors <- intersect(predictors, names(coef(step_model)))
+step_predictors
+
+#Odds ratios per 1 standard deviation, for the measurements that were kept
+step_odds_ratios <- data.frame(odds_ratio_per_1_sd =
+                                 round(exp(coef(step_model)[step_predictors] * train_sd[step_predictors]), 2))
+step_odds_ratios[order(-step_odds_ratios$odds_ratio_per_1_sd), , drop = FALSE]
+
+#Predicted probability of a malignant tumor on the test set
+step_prob <- predict(step_model, newdata = cancer_test, type = "response")
+results$logit_step <- step_prob
+
+#Confusion matrix and performance with a cut-off of 0.5
+table(Predicted = to_class(step_prob), Actual = cancer_test$diagnosis)
+round(get_metrics(cancer_test$diagnosis, step_prob, "Logistic Regression (Stepwise)")[, -1], 3)
+```
+
+```{r, Random Forest}
+
+#Model 2: Random Forest
+
+library(ranger)
+
+rf_tune_spec <- rand_forest(mtry = tune(), trees = 500) %>%
+  set_mode("classification") %>%
+  set_engine("ranger", importance = "impurity")
+
+rf_grid <- data.frame(mtry = c(1L, 2L, 3L, 4L, 5L, 7L))
+
+set.seed(123)
+rf_tune_results <- tune_grid(rf_tune_spec,
+                            diagnosis ~ .,
+                            resamples = folds,
+                            grid = rf_grid,
+                            metrics = metric_set(roc_auc))
+
+autoplot(rf_tune_results)
+collect_metrics(rf_tune_results)
+
+# Select the best mtry and build the final random forest
+rf_params <- select_best(rf_tune_results, metric = "roc_auc")
+rf_params
+
+rf_final_spec <- finalize_model(rf_tune_spec, rf_params)
+
+set.seed(123)
+rf_model <- fit(rf_final_spec, diagnosis ~ ., data = cancer_train)
+rf_model
+
+#Check for overfitting: the best cross-validated AUC on the training set is
+#compared with the AUC on the test set (see the comparison below).
+rf_cv_auc <- max(collect_metrics(rf_tune_results)$mean)
+round(rf_cv_auc, 3)
+
+# Predicted probability of a malignant tumor on the test set
+rf_prob <- predict(rf_model, new_data = cancer_test, type = "prob")$.pred_Malignant
+results$rf <- rf_prob
+
+# Confusion matrix and performance with a cut-off of 0.5
+table(Predicted = to_class(rf_prob), Actual = cancer_test$diagnosis)
+round(get_metrics(cancer_test$diagnosis, rf_prob, "Random Forest")[, -1], 3)
+
+# Most important variables
+rf_importance <- sort(rf_model$fit$variable.importance, decreasing = TRUE)
+round(rf_importance, 1)
+
+rf_plot_data <- data.frame(variable = names(rf_importance),
+                           importance = rf_importance)
+
+ggplot(rf_plot_data, aes(x = reorder(variable, importance), y = importance)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(title = "Random Forest Variable Importance",
+       x = "Variable", y = "Importance")
+
+
+```
+
+```{r, Model Comparison}
+
+#Model Comparison (same testing set, cut-off of 0.5)
+model_names <- c("Logistic Regression" = "logit",
+                 "Logistic Regression (Stepwise)" = "logit_step",
+                 "Random Forest" = "rf")
+
+comparison <- do.call(rbind, lapply(names(model_names), function(m) {
+  get_metrics(results$truth, results[[model_names[m]]], m)
+}))
+comparison <- comparison[order(-comparison$f1), ]
+rownames(comparison) <- NULL
+comparison[, -1] <- round(comparison[, -1], 3)
+comparison
+
+#Baseline: always predicting "Benign"
+round(baseline_acc, 3)
+
+#Adjusting the cut-off
+#With a cut-off of 0.5 a patient is flagged as malignant only when the model is
+#more than 50% sure. In this problem, missing a malignant tumor is worse than
+#reviewing a benign one, so a lower cut-off can be better: it finds more malignant
+#tumors (higher recall) but creates more false alarms (lower precision). The AUC
+#does not change with the cut-off.
+cutoffs <- c(0.5, 0.35, 0.25)
+cutoff_results <- do.call(rbind, lapply(cutoffs, function(cut) {
+  do.call(rbind, lapply(names(model_names), function(m) {
+    out <- get_metrics(results$truth, results[[model_names[m]]], m, cutoff = cut)
+    out$cutoff <- cut
+    out}))}))
+cutoff_results <- cutoff_results[, c("cutoff", "model", "accuracy", "precision", "recall", "f1")]
+cutoff_results[, -c(1, 2)] <- round(cutoff_results[, -c(1, 2)], 3)
+cutoff_results
+
+
+```
+
+```{r, Visualization & Reporting}
+
+#Visualization & Reporting
+
+#1. Performance of the models side by side
+comparison_long <- pivot_longer(comparison, cols = c(accuracy, precision, recall, f1, auc),
+                                names_to = "measure", values_to = "value")
+comparison_long$measure <- factor(comparison_long$measure,
+                                  levels = c("accuracy", "precision", "recall", "f1", "auc"))
+
+ggplot(comparison_long, aes(x = measure, y = value, fill = model)) +
+  geom_col(position = "dodge") +
+  scale_y_continuous(labels = scales::label_percent(), limits = c(0, 1)) +
+  labs(title = "Model Performance on the Testing Set",
+       subtitle = "Cut-off of 0.5. Always predicting 'Benign' has an accuracy of about 63%",
+       x = NULL,
+       y = "Performance",
+       fill = "Model")
+
+#2. ROC curves of the models
+results_long <- pivot_longer(results, cols = -truth, names_to = "model", values_to = "prob")
+
+results_long %>%
+  group_by(model) %>%
+  roc_curve(truth = truth, prob, event_level = "second") %>%
+  autoplot() +
+  labs(title = "ROC Curves of the Models")
+
+#3. Confusion matrices of the models
+cm_all <- do.call(rbind, lapply(names(model_names), function(m) {
+  cm <- as.data.frame(table(Predicted = to_class(results[[model_names[m]]]),
+                            Actual = results$truth))
+  cm$model <- m
+  cm
+}))
+
+ggplot(cm_all, aes(x = Actual, y = Predicted, fill = Freq)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = Freq), size = 5) +
+  facet_wrap(~ model) +
+  scale_fill_gradient(low = "white", high = "steelblue") +
+  labs(title = "Confusion Matrices on the Testing Set",
+       subtitle = "Cut-off of 0.5",
+       x = "Actual diagnosis",
+       y = "Predicted diagnosis",
+       fill = "Patients")
+
+#4. How well does the random forest separate the patients?
+ggplot(results, aes(x = rf, fill = truth)) +
+  geom_density(alpha = 0.5) +
+  scale_fill_manual(values = diag_colors) +
+  labs(title = "Random Forest: Predicted Probability of a Malignant Tumor",
+       subtitle = "The benign patients should be near 0 and the malignant patients near 1",
+       x = "Predicted probability of malignant",
+       y = "Density",
+       fill = "Diagnosis")
+
+#5. Trade-off between finding malignant tumors (recall) and false alarms (precision)
+cut_seq <- seq(0.1, 0.9, by = 0.1)
+trade <- do.call(rbind, lapply(names(model_names), function(m) {
+  do.call(rbind, lapply(cut_seq, function(cut) {
+    out <- get_metrics(results$truth, results[[model_names[m]]], m, cutoff = cut)
+    out$cutoff <- cut
+    out}))}))
+trade_long <- pivot_longer(trade[, c("model", "cutoff", "precision", "recall")],
+                           cols = c(precision, recall),
+                           names_to = "measure", values_to = "value")
+
+ggplot(trade_long, aes(x = cutoff, y = value, color = model, linetype = measure)) +
+  geom_line(linewidth = 1) +
+  geom_point() +
+  scale_y_continuous(labels = scales::label_percent(), limits = c(0, 1)) +
+  labs(title = "Recall and Precision for Different Cut-offs",
+       subtitle = "A lower cut-off finds more malignant tumors but creates more false alarms",
+       x = "Cut-off",
+       y = "Performance",
+       color = "Model",
+       linetype = "Measure")
+```
+
+```{r, Insights & Recommendations}
+
+#Insights
+
+#1. The different models performed better than the baseline of 62.7%. For the test set,
+#they all got a similar accuracy and AUC. Around 93% for accuracy, and 0.995 AUC for
+#Logistic Regression and Random Forest, and 0.994 for the Stepwise model of Logistic
+#Regression.
+
+#2. The logistic regression has recall 0.977, precision 0.875 and F1 0.923. The stepwise
+#logistic regression and the random forest have recall 0.953, precision 0.891 and F1 0.921.
+#The random forest does not overfit, since its cross-validated AUC (0.981) is not higher
+#than its test AUC (0.995). The test set is small, so the test AUC can be a bit lucky.
+
+#3. The stepwise procedure worked to simplified the model without losing performance.
+#It kept 5 of the 7 variables, radius, texture, smoothness, concave points and symmetry, 
+#and got rid of the ones that were not adding too much information to the model.
+#The AIC improved from 148.95 to 146.53, and the accuracy and AUC are practically the same
+#as the full model.
+
+#4.At a cut-off of 0.5 all three models make 7 mistakes, but they are different.
+#The full logistic regression misses 1 malignant tumor and creates 6 false alarms.
+#The stepwise logistic regression and the random forest give exactly the same
+#result: they miss 2 malignant tumors and create 5 false alarms. A missed malignant
+#tumor is the most costly mistake, so the full logistic regression is slightly
+#better here, but the difference is only 1 patient.
+
+#5. Lowering the cut-off removes the missed tumors. With a cut-off of 0.35 all
+#three models find all 43 malignant tumors (recall 1.00). Both logistic regressions
+#have about 8 false alarms (precision 0.843) and the random forest about 7
+#(precision 0.860). At this cut-off the full and the stepwise logistic regression
+#give the same result, so the difference at 0.5 disappears. With 0.25 the recall
+#stays at 1.00, but the false alarms increase to about 9 (both logistic
+#regressions) and 11 (random forest), and the random forest accuracy drops to
+#90.4%. So going lower than 0.35 only adds false alarms.
+
+#6. The size and the shape of the nuclei are the most important characteristics at
+#the moment of give a diagnosis. In the random forest, concave points (80.6) and
+#radius (62.8) are the most important variables, far above texture (21.8) and the rest.
+
+#Recommendations
+
+#1. The models rank each sample by the probability of being malignant, so they can be
+#used as a "sorting" tool rather than a decision maker tool. They can be used so the
+#pathologist reviews the highest probabilities first.
+
+#2. Based on the different results of the cut-off values, it is better to use a cut-off
+#of 0.35 rather than 0.5. A missed malignant tumor costs much more than reviewing a
+#benign sample, so is better to use the cut-off value of 0.35 since it finds all the
+#malignant tumors in the test set and keeps the extra reviews low (about 7 to 8
+#benign samples out of 72). The lab should confirm the cut-off with the doctors
+#and with how many extra reviews it can handle.
+
+#3. Although the three models perform almost the same, I would choose the stepwise
+#logistic regression as the main model. The reason is because it has only 5 variables,
+#it has the lowest AIC, it can be explained to the doctors with odds ratios, it does not
+#have the confusing compactness coefficient, and at 0.35 it gives the same result
+#as the full model (all malignant tumors found, 8 false alarms). Keep the random
+#forest as a second check. If the two models disagree on a sample, that sample
+#should be reviewed first.
+
+#4. Control the quality of the data. The measurements come from processed
+#images, so the images must be captured and processed in the same way every
+#time.
+
+#5. Next steps: add the "_se" and "_worst" measurements, check the cut-off and the
+#variable selection with cross-validation instead of the test set, and test the
+#models with patients from other hospitals and from more recent data before any real use.
+
+#Limitations
+
+#1. The results show association, no cause and effect.
+#2. It still needs validation and be used with new data before approval.
+#3. The test set is small. The results could change with another split.
+#4. The cut-off of 0.35 was chosen by looking at the test set results, so the
+#recall of 1.00 may be lower with new patients.
+#5. The data comes from only one institution, the total dataset has only 569
+#observations, and it was donated in 1995. It needs to be updated and amplified.
+#6. Only 7 of the "mean" measurements were used. The "_se" and "_worst" versions
+#were left out to keep the models simple, and this probably lowers performance.
+#7. The classes are imbalanced, 63% vs 37%. This affects the recall at a cut-off
+#value of 0.5.
+
+```
+
+```{r, References}
+
+#References
+
+#Wolberg, W., Mangasarian, O., Street, N., & Street, W. (1995). *Breast Cancer Wisconsin
+#(Diagnostic)* [Dataset]. UCI Machine Learning Repository.
+#https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic
+
+#Davenport, T. H., & Mittal, N. (2023). All-in on AI: How smart companies win big
+#with artificial intelligence (Chapter 6: Industry use cases). Harvard Business
+#Review Press.
+```

@@ -1,0 +1,579 @@
+---
+title: "Government Assignment"
+author: "Sebastian Castro"
+date: "2026-11-22"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r, Define Objectives}
+
+#Define Objectives
+
+#Business Problem: The Chicago Department of Public Health inspects food
+#places such as restaurants, grocery stores and schools. There are many places that
+#needs to be inspected and only a limited number of inspectors, so the city cannot
+#give every place the same priority. Before a visit, the city already knows the type of
+#place, its risk category, the reason for the inspection and what happened in
+#its previous inspections. It does not know the result until an inspector
+#visits. I use the results of past inspections to estimate how likely a
+#scheduled inspection is to fail. The city can use this estimate to send
+#inspectors first to the places with the highest chance of failing, and find
+#food safety problems sooner.
+
+#Business Questions
+
+#1. Which characteristics of the place, the inspection and its history are
+#linked to failing an inspection?
+#2. Can logistic regression and random forest predict the result of a scheduled
+#inspection, using only information known before the visit?
+#3. Which model works better, and what is the trade-off between catching more
+#failures and flagging inspections that would have passed?
+
+#Main Goal
+
+#Build and compare two types of classification models that predicts if an inspection will
+#Fail or Pass. #About 77% of the inspections do not fail (Pass or Pass w/ Conditions),
+#so always guessing "Pass" is right about 77% of the time. Because of this, accuracy
+#is not enough, and the models are compared with AUC, precision, recall and F1.
+```
+
+```{r, Data Collection & Understanding}
+
+#Data Collection & Understanding
+
+#Variables I use
+# Inspection ID    Number that identifies each inspection
+# License #        License number of the place (lets me follow the same place
+#                  over time)
+# Facility Type    Restaurant, grocery store, school, daycare, etc.
+# Risk             Risk category given by the city: 1 (high), 2 (medium),
+#                  3 (low). It is assigned before the visit
+# Inspection Date  Date of the inspection
+# Inspection Type  Canvass (routine), complaint, license, re-inspection, etc.
+# Results          Pass, Pass w/ Conditions, Fail, Out of Business, No Entry,
+#                  Not Ready, Business Not Located
+
+#I don't use the Violations column which has the list of problems the inspector
+#found. Violations are only known after the visit, so we wouldn't have this information
+#when ranking new places that need to be inspect.
+
+library(tidyverse)
+library(tidymodels)
+
+#Dataset
+
+food_raw <- read_csv("C:/Users/sebas/OneDrive/Desktop/Projects/Project Government/Chicago Food Inspection.csv",
+                     col_select = c("Inspection ID", "License #",
+                                    "Facility Type", "Risk",
+                                    "Inspection Date", "Inspection Type",
+                                    "Results"),
+                     show_col_types = FALSE)
+
+#Number of rows (inspections) and columns (variables)
+dim(food_raw)
+
+#Variable types and first values
+glimpse(food_raw)
+
+#Result of every inspection
+table(food_raw$Results)
+round(prop.table(table(food_raw$Results)) * 100, 1)
+
+#The most common inspection types (the file has many rare and messy ones)
+head(sort(table(food_raw$`Inspection Type`), decreasing = TRUE), 6)
+
+#Risk categories
+table(food_raw$Risk, useNA = "ifany")
+
+#Number of inspections by year
+table(format(as.Date(food_raw$`Inspection Date`, format = "%m/%d/%Y"), "%Y"))
+
+#Missing values in each column
+colSums(is.na(food_raw))
+```
+
+```{r, Data Cleaning & Preparation}
+
+#Data Cleaning & Preparation
+
+#Rename the Columns
+food <- food_raw %>%
+  rename(inspection_id = `Inspection ID`, license = `License #`,
+         facility_type = `Facility Type`, risk_raw = Risk,
+         inspection_type = `Inspection Type`, results = Results) %>%
+  mutate(date = as.Date(`Inspection Date`, format = "%m/%d/%Y")) %>%
+  select(-`Inspection Date`)
+
+#Keeping only inspections with a clear result
+food <- food %>%
+  filter(results %in% c("Pass", "Pass w/ Conditions", "Fail"))
+nrow(food)
+
+#Remove duplicates and rows without a license number.
+sum(duplicated(food[, names(food) != "inspection_id"]))
+food <- food[!duplicated(food[, names(food) != "inspection_id"]), ]
+food <- food %>%
+  filter(!is.na(license), license != 0)
+nrow(food)
+
+#Build the history of each place.
+food <- food %>%
+  arrange(license, date, inspection_id)
+
+#Create the history columns one by one.
+food <- food %>%
+  group_by(license) %>%
+  mutate(failed_now = as.numeric(results == "Fail"),
+         #number of inspections before this one
+         n_prior = row_number() - 1,
+         #number of fails before this one
+         prior_fails = cumsum(failed_now) - failed_now,
+         #result of the inspection right before this one
+         last_result = lag(results)) %>%
+  ungroup()
+
+#Share of previous inspections that failed. If there are no previous
+#inspections, I set it to 0.
+food <- food %>%
+  mutate(prior_fail_rate = ifelse(n_prior > 0, prior_fails / n_prior, 0))
+
+#The first inspection of a license has no previous result, so I give it its own
+#category.
+food <- food %>%
+  mutate(last_result = ifelse(is.na(last_result), "First inspection",
+                              last_result),
+         last_result = factor(last_result,
+                              levels = c("First inspection", "Pass",
+                                         "Pass w/ Conditions", "Fail")))
+
+#Keep the years 2018 to 2025.
+food <- food %>%
+  filter(date >= as.Date("2018-01-01"), date <= as.Date("2025-12-31"))
+nrow(food)
+
+#Create the target and the other variables for the models.
+#The target is fail: Yes = failed, No = passed (with or without conditions).
+#Rows without a valid risk category are removed.
+food <- food %>%
+  filter(risk_raw %in% c("Risk 1 (High)", "Risk 2 (Medium)",
+                         "Risk 3 (Low)")) %>%
+  mutate(
+    fail = factor(ifelse(results == "Fail", "Yes", "No"),
+                  levels = c("No", "Yes")),
+    risk = factor(case_when(risk_raw == "Risk 1 (High)" ~ "High",
+                            risk_raw == "Risk 2 (Medium)" ~ "Medium",
+                            risk_raw == "Risk 3 (Low)" ~ "Low"),
+                  levels = c("High", "Medium", "Low")),
+    #I keep the three biggest facility types and group the rest as "Other"
+    facility = factor(ifelse(facility_type %in%
+                               c("Restaurant", "Grocery Store", "School"),
+                             facility_type, "Other")),
+    #Inspection type has many categories, so I group them in 5
+    inspection_type = case_when(
+      inspection_type == "Canvass" ~ "Canvass",
+      inspection_type == "License" ~ "License",
+      inspection_type == "Complaint" ~ "Complaint",
+      grepl("Re-Inspection", inspection_type) ~ "Re-inspection",
+      TRUE ~ "Other"),
+    inspection_type = factor(inspection_type))
+
+#Keep only the target and the 6 predictors.
+inspections <- food %>%
+  select(fail, risk, facility, inspection_type, last_result, n_prior,
+         prior_fail_rate)
+
+#Checking the results
+dim(inspections)
+str(inspections)
+sum(is.na(inspections))
+table(inspections$facility)
+table(inspections$inspection_type)
+table(inspections$last_result)
+round(prop.table(table(inspections$fail)) * 100, 2)
+summary(inspections[, c("n_prior", "prior_fail_rate")])
+
+#Handling Outliers
+#A few places have many previous inspections. These are real entries and not
+#errors, so I keep them.
+```
+
+```{r, Exploratory Data Analysis (EDA)}
+
+#Exploratory Data Analysis (EDA)
+
+#Set up Themes
+theme_set(theme_minimal(base_size = 12))
+default_colors <- c("No" = "steelblue", "Yes" = "firebrick")
+
+#1. Target variable: how many inspections failed?
+ggplot(inspections, aes(x = fail, fill = fail)) +
+  geom_bar(show.legend = FALSE) +
+  geom_text(stat = "count", aes(label = after_stat(count)), vjust = -0.5) +
+  scale_fill_manual(values = default_colors) +
+  labs(title = "Inspections by Result",
+       x = "Failed the inspection", y = "Number of inspections")
+
+#Baseline: accuracy of always guessing "Pass" (no fail)
+baseline_acc <- max(prop.table(table(inspections$fail)))
+round(baseline_acc * 100, 2)
+overall_rate <- mean(inspections$fail == "Yes")
+round(overall_rate * 100, 2)
+
+#2. Fail rate by inspection type
+rate_type <- inspections %>%
+  group_by(inspection_type) %>%
+  summarise(n = n(), fail_rate = mean(fail == "Yes"))
+rate_type
+
+ggplot(rate_type, aes(x = reorder(inspection_type, fail_rate),
+                      y = fail_rate)) +
+  geom_col(fill = "steelblue") +
+  geom_hline(yintercept = overall_rate, linetype = "dashed") +
+  coord_flip() +
+  labs(title = "Fail Rate by Inspection Type",
+       subtitle = "Dashed line: overall fail rate",
+       x = "Inspection type", y = "Fail rate")
+
+#3. Fail rate by the result of the previous inspection
+rate_last <- inspections %>%
+  group_by(last_result) %>%
+  summarise(n = n(), fail_rate = mean(fail == "Yes"))
+rate_last
+
+ggplot(rate_last, aes(x = last_result, y = fail_rate)) +
+  geom_col(fill = "steelblue") +
+  geom_hline(yintercept = overall_rate, linetype = "dashed") +
+  coord_flip() +
+  labs(title = "Fail Rate by Result of the Previous Inspection",
+       subtitle = "Dashed line: overall fail rate",
+       x = "Previous result", y = "Fail rate")
+
+#4. Fail rate by number of previous inspections
+eda <- inspections
+eda$prior_group <- cut(eda$n_prior, breaks = c(-1, 0, 2, 5, 10, Inf),
+                       labels = c("0 (first)", "1-2", "3-5", "6-10", "11+"))
+rate_prior <- eda %>%
+  group_by(prior_group) %>%
+  summarise(n = n(), fail_rate = mean(fail == "Yes"))
+rate_prior
+
+ggplot(rate_prior, aes(x = prior_group, y = fail_rate)) +
+  geom_col(fill = "steelblue") +
+  geom_hline(yintercept = overall_rate, linetype = "dashed") +
+  labs(title = "Fail Rate by Number of Previous Inspections",
+       subtitle = "Dashed line: overall fail rate",
+       x = "Previous inspections", y = "Fail rate")
+
+#5. Fail rate by facility type
+rate_facility <- inspections %>%
+  group_by(facility) %>%
+  summarise(n = n(), fail_rate = mean(fail == "Yes"))
+rate_facility
+
+ggplot(rate_facility, aes(x = reorder(facility, fail_rate), y = fail_rate)) +
+  geom_col(fill = "steelblue") +
+  geom_hline(yintercept = overall_rate, linetype = "dashed") +
+  coord_flip() +
+  labs(title = "Fail Rate by Facility Type",
+       subtitle = "Dashed line: overall fail rate",
+       x = "Facility type", y = "Fail rate")
+
+#6. Fail rate by risk category
+rate_risk <- inspections %>%
+  group_by(risk) %>%
+  summarise(n = n(), fail_rate = mean(fail == "Yes"))
+rate_risk
+
+ggplot(rate_risk, aes(x = risk, y = fail_rate)) +
+  geom_col(fill = "steelblue") +
+  geom_hline(yintercept = overall_rate, linetype = "dashed") +
+  labs(title = "Fail Rate by Risk Category",
+       subtitle = "Dashed line: overall fail rate",
+       x = "Risk category given by the city", y = "Fail rate")
+
+```
+
+```{r, Data Modeling & Analysis}
+
+#Data Modeling & Analysis
+
+#Splitting Process (80% training / 20% testing)
+set.seed(123)
+inspections_split <- initial_split(inspections, prop = 0.8, strata = fail)
+inspections_train <- training(inspections_split)
+inspections_test <- testing(inspections_split)
+
+nrow(inspections_train)
+nrow(inspections_test)
+
+#Checking that the share of "Yes" is the same in both sets
+round(prop.table(table(inspections_train$fail)), 4)
+round(prop.table(table(inspections_test$fail)), 4)
+
+#Both models give a probability of failing for each inspection. A cut-off turns
+#that probability into a prediction: if the probability is at least the
+#cut-off, I predict Fail (Yes). Otherwise I predict Pass (No).
+to_class <- function(prob, cutoff) {
+  factor(ifelse(prob >= cutoff, "Yes", "No"), levels = c("No", "Yes"))
+}
+
+#Metrics
+get_metrics <- function(truth, prob, model_name, cutoff) {
+  pred <- to_class(prob, cutoff)
+  data.frame(model = model_name,
+             cutoff = cutoff,
+             accuracy = accuracy_vec(truth, pred),
+             precision = precision_vec(truth, pred, event_level = "second"),
+             recall = recall_vec(truth, pred, event_level = "second"),
+             f1 = f_meas_vec(truth, pred, event_level = "second"),
+             auc = roc_auc_vec(truth, prob, event_level = "second"))
+}
+
+#Table where I save the test predictions of each model
+results <- data.frame(truth = inspections_test$fail)
+```
+
+```{r, Logistic Regression}
+
+#Model 1: Logistic Regression
+
+logit_model <- glm(fail ~ ., data = inspections_train, family = "binomial")
+summary(logit_model)
+
+#Odds ratios: a value above 1 means higher odds of failing, and a value below 1
+#means lower odds.
+odds_ratios <- data.frame(odds_ratio = round(exp(coef(logit_model)), 3))
+odds_ratios
+
+#Probability of failing for each inspection in the testing set
+results$logit <- predict(logit_model, newdata = inspections_test,
+                         type = "response")
+
+#Confusion matrix with the cut-off of 0.5. It counts the correct and wrong
+#predictions: rows are the predictions and columns are the real results.
+table(Predicted = to_class(results$logit, 0.5), Actual = results$truth)
+
+#Model 1b: Logistic Regression with Stepwise Variable Selection
+
+step_model <- stats::step(logit_model, direction = "both", trace = 0)
+summary(step_model)
+
+#Variables kept and removed by the stepwise procedure
+attr(terms(step_model), "term.labels")
+setdiff(attr(terms(logit_model), "term.labels"), attr(terms(step_model), "term.labels"))
+
+#AIC of both models (lower is better)
+AIC(logit_model, step_model)
+
+#Odds ratios of the stepwise model (same rule as before)
+step_odds_ratios <- data.frame(odds_ratio = round(exp(coef(step_model)), 3))
+step_odds_ratios
+
+#Probability of failing for each inspection in the testing set
+results$logit_step <- predict(step_model, newdata = inspections_test,
+                              type = "response")
+
+#Confusion matrix with the cut-off of 0.5
+table(Predicted = to_class(results$logit_step, 0.5), Actual = results$truth)
+```
+
+```{r, Random Forest}
+
+#Model 2: Random Forest
+
+rf_spec <- rand_forest() %>%
+  set_mode("classification") %>%
+  set_engine("ranger", importance = "impurity")
+
+#This step can take a few minutes
+set.seed(123)
+rf_model <- rf_spec %>%
+  fit(fail ~ ., data = inspections_train)
+rf_model
+
+#Probability of failing for each inspection in the testing set
+results$rf <- predict(rf_model, new_data = inspections_test,
+                      type = "prob")$.pred_Yes
+
+#Confusion matrix with the cut-off of 0.5
+table(Predicted = to_class(results$rf, 0.5), Actual = results$truth)
+
+#Which variables helped the forest the most? A higher value means the variable
+#was more useful to separate fails from passes.
+rf_importance <- sort(rf_model$fit$variable.importance, decreasing = TRUE)
+round(rf_importance, 1)
+
+rf_plot_data <- data.frame(variable = names(rf_importance),
+                           importance = rf_importance)
+ggplot(rf_plot_data, aes(x = reorder(variable, importance), y = importance)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(title = "Random Forest Variable Importance",
+       x = "Variable", y = "Importance")
+```
+
+```{r, Comparison}
+
+#Model Comparison
+
+#I compare the models with two cut-offs:
+#1. 0.5 is the usual cut-off.
+#2. 0.30 is lower. Since only about one in four inspections fails, few
+# inspections get a probability of 0.5 or more, so a lower cut-off lets the
+# models find more of the failures.
+alt_cutoff <- 0.30
+
+comparison <- rbind(
+  get_metrics(results$truth, results$logit, "Logistic Regression", 0.5),
+  get_metrics(results$truth, results$logit_step, "Logistic Regression (Stepwise)", 0.5),
+  get_metrics(results$truth, results$rf, "Random Forest", 0.5),
+  get_metrics(results$truth, results$logit, "Logistic Regression", alt_cutoff),
+  get_metrics(results$truth, results$logit_step, "Logistic Regression (Stepwise)", alt_cutoff),
+  get_metrics(results$truth, results$rf, "Random Forest", alt_cutoff))
+comparison[, 3:7] <- round(comparison[, 3:7], 3)
+comparison
+
+#Baseline: accuracy of always guessing "Pass"
+round(baseline_acc, 3)
+
+```
+
+```{r, Visualization & Reporting}
+
+#Visualization & Reporting
+
+#1. Performance of the models with the cut-off of 0.30
+perf_alt <- comparison[comparison$cutoff == alt_cutoff,
+                       c("model", "accuracy", "precision", "recall", "f1",
+                         "auc")]
+perf_long <- pivot_longer(perf_alt, cols = -model,
+                          names_to = "measure", values_to = "value")
+perf_long$measure <- factor(perf_long$measure,
+                            levels = c("accuracy", "precision", "recall",
+                                       "f1", "auc"))
+
+ggplot(perf_long, aes(x = measure, y = value, fill = model)) +
+  geom_col(position = "dodge") +
+  ylim(0, 1) +
+  labs(title = "Model Performance on the Testing Set",
+       subtitle = "Cut-off of 0.30",
+       x = NULL, y = "Value", fill = "Model")
+
+#2. ROC curves.
+roc_logit <- roc_curve(results, truth = truth, logit, event_level = "second")
+roc_logit$model <- "Logistic Regression"
+roc_rf <- roc_curve(results, truth = truth, rf, event_level = "second")
+roc_rf$model <- "Random Forest"
+roc_step <- roc_curve(results, truth = truth, logit_step, event_level = "second")
+roc_step$model <- "Logistic Regression (Stepwise)"
+
+ggplot(rbind(roc_logit, roc_step, roc_rf),
+       aes(x = 1 - specificity, y = sensitivity, color = model, linetype = model)) +
+  geom_line(linewidth = 1) +
+  geom_abline(linetype = "dashed", color = "grey50") +
+  labs(title = "ROC Curves of the Models",
+       x = "1 - specificity", y = "Sensitivity (recall)",
+       color = "Model", linetype = "Model")
+
+#3. Confusion matrices with the cut-off of 0.30
+results$logit_class <- to_class(results$logit, alt_cutoff)
+results$rf_class <- to_class(results$rf, alt_cutoff)
+results$logit_step_class <- to_class(results$logit_step, alt_cutoff)
+
+conf_mat(results, truth = truth, estimate = logit_class) %>%
+  autoplot(type = "heatmap") +
+  labs(title = "Logistic Regression: Confusion Matrix (cut-off 0.30)")
+
+conf_mat(results, truth = truth, estimate = rf_class) %>%
+  autoplot(type = "heatmap") +
+  labs(title = "Random Forest: Confusion Matrix (cut-off 0.30)")
+
+conf_mat(results, truth = truth, estimate = logit_step_class) %>%
+  autoplot(type = "heatmap") +
+  labs(title = "Logistic Regression Stepwise: Confusion Matrix (cut-off 0.30)")
+```
+
+```{r, Insights & Recommendations}
+
+#Insights & Recommendations
+
+#Insights
+
+#1. Both models are work, but their performance is modest at best. The AUC is
+#0.642 for the logistic regression and 0.655 for the random forest (0.5 is guessing
+#and 1 is perfect). The random forest is slightly better, but the difference is small.
+
+#2. The stepwise procedure kept all 6 variables, so it gave exactly the same model
+#as the full logistic regression. This means every variable adds some information.
+
+#3. With the cut-off of 0.5, the models almost never flag an inspection as a fail,
+#so they find less than 4% of the failures. They only look good in accuracy (77%)
+#because most inspections pass. With the cut-off of 0.30, they find about 3 out of
+#10 failures, and about 36% of the flagged inspections really fail, compared with
+#23% overall. The price is more false alarms, and the accuracy goes down to about
+#71%.
+
+#4. The type of inspection and the history of the place are the most important variables.
+#Complaint inspections fail the most (37%) and re-inspections the least (11%). Places
+#that failed more often in the past are more likely to fail again, and places that
+#passed last time are less likely to fail than places inspected for the first time.
+
+#5. The risk category given by the city is not a useful signal. Low-risk places even
+#fail more often than high-risk places (26.5% vs. 22.8%).
+
+#6. The models only use 6 variables that are known before the visit, so they cannot
+#know what the inspector will find. This limits how good the predictions can be.
+
+#Recommendations
+
+#1. The city can use the model to order the list of inspections and visit the
+#places with a higher probability of risk ones first. The inspector then, decides
+#the result of each visit. However, is important to remember to use the model only
+#as a ranking of priority, since even a place with a lower risk can ends up failing
+#the inspection.
+
+#2. Choose the cut-off based on capacity and cost. A lower cut-off like 0.30 finds
+#more failures, but it also sends inspectors to more places that pass (about 64% of
+#the flagged ones). A higher cut-off flags fewer places, which is better if
+#inspectors are scarce.
+
+#3. The random forest is slightly better, but the difference is small. I would use
+#the logistic regression as the main model because it is easier to explain, and the
+#random forest as a second opinion.
+
+#4. Give extra attention to complaint inspections (37% fail), first inspections of a
+#place (30%) and license inspections (29%), compared with 23% overall.
+
+#5. Before using the model, the city should test it with new inspections and check
+#that it does not treat some places unfairly (like in the Amazon case).
+
+#Limitations
+#1. The results show association, not causes.
+#2. The data covers one city and the years 2018 to 2025, so the results may not
+#apply to other places or future years.
+#3. The testing set is a random 20% of the inspections, so the same places
+#appear in the training and the testing sets. Predicting future inspections is
+#harder.
+#4. I group "Pass w/ Conditions" with "Pass". If the city treats it as a
+#failure, the results would change.
+#5. The result also depends on the inspector and the day of the visit, which
+#are not in the data.
+#6. I used the default settings of the models and no tuning.
+
+```
+
+```{r, References}
+
+#References
+
+#City of Chicago, Chicago Department of Public Health. (2026). Food
+#Inspections [Dataset]. Chicago Data Portal. Listed in Data.gov:
+#https://catalog.data.gov/dataset/food-inspections
+
+#Davenport, T. H., & Mittal, N. (2023). All-in on AI: How smart companies win
+#big with artificial intelligence. Harvard Business Review Press. Chapter 6,
+#Industry Use Cases (Government and Public Services, pp. 136-142).
+
+```

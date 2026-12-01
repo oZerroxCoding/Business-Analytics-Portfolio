@@ -1,0 +1,602 @@
+---
+title: "Project Marketing Bank"
+author: "Sebastian Castro"
+date: "2026-09-22"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r, Business Problem & Research Question}
+
+#Business Problem & Research Question
+
+#Business Problem: Marketing campaigns require time, staff, and money, but not 
+#every customer contacted will subscribe to the product being offered. 
+#Understanding which characteristics are associated with subscriptions can help
+#a bank make more informed decisions when planning future campaigns.
+
+#Research Question: Which customer and campaign characteristics are associated 
+#with subscribing to a term deposit?
+```
+
+```{r, Variables Explanation}
+
+#Variables Explanation
+
+# bank client data:
+#1 - age (numeric)
+#2 - job : type of job (categorical: "admin.","unknown","unemployed",
+#"management","housemaid","entrepreneur","student", "blue-collar",
+#"self-employed","retired","technician","services") 
+#3 - marital : marital status (categorical: "married","divorced","single"; 
+#note: "divorced" means divorced or widowed)
+#4 - education (categorical: "unknown","secondary","primary","tertiary")
+#5 - default: has credit in default? (binary: "yes","no")
+#6 - balance: average yearly balance, in euros (numeric) 
+#7 - housing: has housing loan? (binary: "yes","no")
+#8 - loan: has personal loan? (binary: "yes","no")
+# related with the last contact of the current campaign:
+#9 - contact: contact communication type (categorical: "unknown","telephone",
+#"cellular") 
+#10 - day: last contact day of the month (numeric)
+#11 - month: last contact month of year (categorical: "jan", "feb", "mar", ..., 
+#"nov", "dec")
+#12 - duration: last contact duration, in seconds (numeric)
+# other attributes:
+#13 - campaign: number of contacts performed during this campaign and for this 
+#client (numeric, includes last contact)
+#14 - pdays: number of days that passed by after the client was last contacted 
+#from a previous campaign (numeric, -1 means client was not previously contacted)
+#15 - previous: number of contacts performed before this campaign and for this 
+#client (numeric)
+#16 - poutcome: outcome of the previous marketing campaign
+#(categorical: "unknown","other","failure","success")
+#Output variable (desired target):
+#17 - y - has the client subscribed a term deposit? (binary: "yes","no")
+
+```
+
+```{r, Set up Data, Data Collection and Understanding}
+
+#Data Collection and Understanding
+
+#Dataset
+bank <- read.csv("C:/Users/sebas/Downloads/bank+marketing/bank/bank-full.csv",
+                 sep = ";", header = TRUE)
+head(bank)
+
+#Clear Column Names
+colnames(bank) <- c("age", "job", "marital_status", "education", 
+                    "credit_default", "average_yearly_balance", "housing_loan",
+                    "personal_loan", "contact_type", "last_contact_day",
+                    "last_contact_month", "last_contact_duration",
+                    "campaign_contacts", "days_since_previous_contact",    
+                    "previous_campaign_contacts", "previous_campaign_outcome",
+                    "subscribed")
+
+# Number of observations and variables
+dim(bank)
+
+# Column names
+names(bank)
+
+# Storage types and sample values
+str(bank)
+
+# Preview the first six observations
+head(bank)
+
+# Number of customers in each outcome category
+table(bank$subscribed)
+
+# Percentage in each outcome category
+round(prop.table(table(bank$subscribed)) * 100, 2)
+
+# Check for missing values recognized by R
+colSums(is.na(bank))
+
+# Count entries recorded as "unknown"
+colSums(bank == "unknown", na.rm = TRUE)
+```
+
+```{r, Data Cleaning and Preparation}
+### Handling Unknown Values
+
+#I will keep observations with “unknown” values to avoid losing useful data or
+#replacing missing information with guesses.
+
+#Previous campaign outcome: Keep the original values. Most unknown outcomes 
+#reflect no previous campaign contact according to the data, so I will change 
+#the name of the response.
+
+#Contact type: Keep “unknown” as a separate category. Comparisons will focus on
+#known contact types.
+
+#Education:Keep “unknown” as a separate category. Replacing it with the "mean" or
+# "median" education level would assign information we do not know.
+
+#Job: Keep “unknown” because the customer’s job is not known. Renaming it
+#“other” would incorrectly suggest a known job outside the listed categories.
+
+#Observations with unknown outcome with no previous contact
+table(bank$days_since_previous_contact[bank$previous_campaign_outcome == "unknown"] == -1)
+
+#Replacing unknown when there is no previous contact
+bank$previous_campaign_outcome[
+  bank$previous_campaign_outcome == "unknown" &
+  bank$days_since_previous_contact == -1] <- "not_previously_contacted"
+
+#Check outcome
+table(bank$previous_campaign_outcome)
+
+# Remove rows where previous campaign outcome is still unknown
+bank <- bank[bank$previous_campaign_outcome != "unknown", ]
+
+# Remove rows where job is unknown
+bank <- bank[bank$job != "unknown", ]
+
+# Check the new rows and columns
+dim(bank)
+
+# Check new previous campaign outcome categories
+table(bank$previous_campaign_outcome)
+
+# Check remaining unknown values
+colSums(bank == "unknown", na.rm = TRUE)
+
+# Count completely identical rows
+sum(duplicated(bank))
+
+# Review numerical ranges and summaries
+summary(bank)
+
+# Convert categorical variables to factors
+bank$job <- factor(bank$job)
+bank$marital_status <- factor(bank$marital_status)
+bank$education <- factor(bank$education)
+bank$credit_default <- factor(bank$credit_default)
+bank$housing_loan <- factor(bank$housing_loan)
+bank$personal_loan <- factor(bank$personal_loan)
+bank$contact_type <- factor(bank$contact_type)
+bank$last_contact_month <- factor(bank$last_contact_month)
+bank$previous_campaign_outcome <- factor(bank$previous_campaign_outcome)
+
+# Set "no" first and "yes" second for the outcome variable
+bank$subscribed <- factor(bank$subscribed, levels = c("no", "yes"))
+
+# Confirm categorical variables now appear as Factor
+str(bank)
+
+# Show category counts and numerical summaries
+summary(bank)
+```
+
+
+```{r, Exploratory Data Analysis}
+
+###Exploratory Data Analysis
+
+library(ggplot2)
+
+# Apply a simple theme to all plots
+theme_set(theme_minimal(base_size = 12))
+
+# Readable labels for subscription status
+subscription_labels <- c("no" = "Did not subscribe",
+                         "yes" = "Subscribed")
+
+# Readable labels for previous campaign outcomes
+previous_labels <- c("failure" = "Failure",
+                     "not_previously_contacted" = "No pre. cont.",
+                     "other" = "Other",
+                     "success" = "Success")
+
+#Number of customers who Subscribed or did not Subscribed
+
+ggplot(bank, aes(x = subscribed, fill = "subscribed")) +
+  geom_bar() +
+  scale_x_discrete(labels = subscription_labels) +
+  labs(title = "Term Deposit Subscription Outcomes",
+       x = "Subscription outcome",
+       y = "Number of customers")
+
+#Subscription counts filled by previous campaign outcomes
+
+ggplot(bank, aes(x = subscribed, fill = previous_campaign_outcome)) +
+  geom_bar(width = 0.9, position = position_dodge(width = 0.5), alpha = 0.7) +
+  scale_x_discrete(labels = subscription_labels) +
+  scale_fill_discrete(labels = previous_labels) +
+  labs(title = "Subscription Outcomes by Previous Campaign Result",
+       x = "Subscription outcome",
+       y = "Number of customers",
+       fill = "Previous campaign") +
+  theme(legend.position = "bottom")
+
+#Subscription counts filled by personal loan status
+
+ggplot(bank, aes(x = subscribed, fill = personal_loan)) +
+  geom_bar(width = 0.9, position = position_dodge(width = 0.5), alpha = 0.7) +
+  scale_x_discrete(labels = subscription_labels) +
+  scale_fill_manual(values = c("no" = "red", "yes" = "green"),
+                    labels = c("no" = "No", "yes" = "Yes")) +
+  labs(title = "Subscription Outcomes by Personal Loan Status",
+       x = "Subscription outcome",
+       y = "Number of customers",
+       fill = "Has personal loan?")
+
+#Subscription counts filled by housing loan status
+
+ggplot(bank, aes(x = subscribed, fill = housing_loan)) +
+  geom_bar(width = 0.9, position = position_dodge(width = 0.5), alpha = 0.7) +
+  scale_x_discrete(labels = subscription_labels) +
+  scale_fill_manual(values = c("no" = "red", "yes" = "green"),
+                    labels = c("no" = "No", "yes" = "Yes")) +
+  labs(title = "Subscription Outcomes by Housing Loan Status",
+       x = "Subscription outcome",
+       y = "Number of customers",
+       fill = "Has housing loan?")
+
+#Subscription count filled by account balance
+
+# Create balance groups for visualization
+bank$balance_group <- cut(bank$average_yearly_balance,
+                          breaks = c(-Inf, 0, 1000, 5000, Inf),
+                          labels = c("0 or less", "1–1,000", "1,001–5,000", "Above 5,000"))
+
+ggplot(bank, aes(x = subscribed, fill = balance_group)) +
+  geom_bar(width = 0.9, position = position_dodge(width = 0.5), alpha = 0.7) +
+  scale_x_discrete(labels = subscription_labels) +
+  labs(title = "Subscription Outcomes by Account Balance",
+       x = "Subscription outcome",
+       y = "Number of customers",
+       fill = "Average yearly\nbalance (euros)")
+
+#Subscription count filled by credit default status
+
+ggplot(bank, aes(x = subscribed, fill = credit_default)) +
+  geom_bar(width = 0.9, position = position_dodge(width = 0.5), alpha = 0.7) +
+  scale_x_discrete(labels = subscription_labels) +
+  scale_fill_manual(values = c("no" = "red", "yes" = "green"),
+                    labels = c("no" = "No", "yes" = "Yes")) +
+  labs(title = "Subscription Outcomes by Credit Default Status",
+       x = "Subscription outcome",
+       y = "Number of customers",
+       fill = "Has credit\nin default?")
+
+#Number of Customers in each previous campaign category
+
+ggplot(bank, aes(x = previous_campaign_outcome, fill = previous_campaign_outcome)) +
+  geom_bar(width = 0.9, position = position_dodge(width = 0.5), alpha = 0.7) +
+  scale_x_discrete(labels = previous_labels) +
+  labs(title = "Previous Campaign Outcomes",
+       x = "Previous campaign outcome",
+       y = "Number of customers")
+
+#Subscription Rate by Job
+
+# Calculate subscription rate within each job
+job_rates <- aggregate(subscribed == "yes" ~ job, data = bank, FUN = mean)
+
+names(job_rates) <- c("job", "subscription_rate")
+
+ggplot(job_rates, aes(x = reorder(job, -subscription_rate), y = subscription_rate, fill = job)) +
+  geom_col() +
+  scale_y_continuous(labels = scales::label_percent()) +
+  labs(title = "Term Deposit Subscription Rate by Job",
+       subtitle = "Percentage who subscribed within each job category",
+       x = "Job category",
+       y = "Subscription rate") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+#Balance vs Subscribed
+ggplot(bank, aes(x = subscribed, y = average_yearly_balance, fill = subscribed)) +
+  geom_boxplot(outlier.alpha = 0.15) +
+  coord_cartesian(ylim = c(-2000, 5000)) +
+  scale_x_discrete(labels = subscription_labels) +
+  labs(title = "Account Balance by Subscription Outcome",
+       subtitle = "Zoomed view: -2,000 to 5,000 euros",
+       x = "Subscription outcome",
+       y = "Average yearly balance (euros)",
+       caption = "Balances outside the displayed range remain in the calculations.")
+
+#Customer Age Distirbution
+ggplot(bank, aes(x = age, fill = subscribed)) +
+  geom_histogram(binwidth = 5) +
+  labs(title = "Age Distribution of Customers",
+       subtitle = "Each bar covers five years",
+       x = "Age (years)",
+       y = "Number of customers")
+```
+
+
+```{r, Logistic Regression Univariable}
+
+#Logistic Regression Univariable
+
+#Libraries
+library(sjPlot)
+library(ggplot2)
+
+#Labels
+previous_labels <- c(
+  "failure" = "Failure",
+  "not_previously_contacted" = "No previous\ncontact",
+  "other" = "Other",
+  "success" = "Success")
+
+#If age is associated with probability of subscription
+
+log_mod_age <- glm(subscribed ~ age, data = bank, family = "binomial")
+
+summary(log_mod_age)
+
+plot_model(log_mod_age, type = "pred", terms = "age") +
+  labs(title = "Predicted Subscription Probability by Age",
+       x = "Age (years)",
+       y = "Probability of subscribing")
+
+#If housing loan is associated with probability of subscription
+
+log_mod_housing <- glm(subscribed ~ housing_loan, data = bank, family = "binomial")
+
+summary(log_mod_housing)
+
+plot_model(log_mod_housing, type = "pred", terms = "housing_loan") +
+  labs(title = "Predicted Subscription Probability by Housing Loan Status",
+       x = "Has a housing loan?", y = "Probability of subscribing")
+
+#How subscription probability differ across job categories
+
+log_mod_job <- glm(subscribed ~ job, data = bank, family = "binomial")
+
+summary(log_mod_job)
+
+plot_model(log_mod_job, type = "pred", terms = "job") +
+  labs(title = "Predicted Subscription Probability by Job",
+       x = "Job category",
+       y = "Probability of subscribing") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+#Is previous campaign history associated with probability of subscribe?
+
+log_mod_previous <- glm(subscribed ~ previous_campaign_outcome, data = bank, family = "binomial")
+
+summary(log_mod_previous)
+
+plot_model(log_mod_previous, type = "pred", terms = "previous_campaign_outcome") +
+  scale_x_continuous(breaks = 1:4, labels = unname(previous_labels[
+    log_mod_previous$xlevels$previous_campaign_outcome])) +
+  labs(title = "Predicted Subscription Probability by Campaign History",
+       x = "Previous campaign outcome",
+       y = "Probability of subscribing")
+
+#Personal loan vs Probability of Subscribe
+
+log_mod_loan <- glm(subscribed ~ personal_loan, data = bank, family = "binomial")
+
+summary(log_mod_loan)
+
+plot_model(log_mod_loan, type = "pred", terms = "personal_loan") +
+  labs(title = "Subscription Probability by Personal Loan Status",
+       x = "Has a personal loan?",
+       y = "Probability of subscribing")
+
+#Balance vs Probability of Subscribe
+
+log_mod_balance <- glm(subscribed ~ average_yearly_balance, data = bank,family = "binomial")
+
+summary(log_mod_balance)
+
+plot_model(log_mod_balance, type = "pred", terms = "average_yearly_balance") +
+  labs(title = "Subscription Probability by Account Balance",
+       x = "Average yearly balance (euros)",y = "Probability of subscribing")
+
+#Credit Default vs Probability of Subscribe
+log_mod_default <- glm(subscribed ~ credit_default, data = bank, family = "binomial")
+
+summary(log_mod_default)
+
+plot_model(log_mod_default, type = "pred", terms = "credit_default") +
+  labs(title = "Subscription Probability by Credit Default Status",
+       x = "Has credit in default?",y = "Probability of subscribing")
+```
+
+```{r, Logistic Regression Multivariable}
+
+#Logistic Regression Multivariable
+
+#Age & Job vs Probability of Subscribing
+log_mod_profile <- glm(subscribed ~ age + job, data = bank, family = "binomial")
+
+summary(log_mod_profile)
+
+plot_model(log_mod_profile, type = "pred", terms = "job") +
+  labs(title = "Subscription Probability by Job, Adjusted for Age",
+       x = "Job category",y = "Probability of subscribing") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+#Financial Variables vs Probability of Subscribe
+
+log_mod_financial <- glm(subscribed ~ age + average_yearly_balance + 
+                         housing_loan + personal_loan, data = bank,
+                         family = "binomial")
+
+summary(log_mod_financial)
+
+plot_model(log_mod_financial, type = "pred", terms = "housing_loan") +
+  labs(title = "Housing Loan Status: Adjusted Subscription Probability",
+       x = "Has a housing loan?",
+       y = "Probability of subscribing")
+
+plot_model(log_mod_financial, type = "pred", terms = c("age", "housing_loan")) +
+  labs(title = "Predicted Subscription Probability by Age and Housing Loan",
+       x = "Age (years)",
+       y = "Probability of subscribing",
+       color = "Has housing loan?",
+       fill = "Has housing loan?")
+
+#Adding Previous Campaign Outcome
+
+log_mod_combined <- glm(subscribed ~ age + average_yearly_balance +
+                          housing_loan + personal_loan + previous_campaign_outcome,
+                        data = bank, family = "binomial")
+
+summary(log_mod_combined)
+
+plot_model(log_mod_combined, type = "pred", terms = "previous_campaign_outcome") +
+  scale_x_continuous(breaks = 1:4, labels = unname(previous_labels[
+    log_mod_combined$xlevels$previous_campaign_outcome])) +
+  labs(title = "Campaign History: Adjusted Subscription Probability",
+       x = "Previous campaign outcome",
+       y = "Probability of subscribing")
+
+#All Uni-Variables vs Proability of subscribe
+
+log_mod_full <- glm(subscribed ~ age + job + average_yearly_balance + 
+                      housing_loan + personal_loan + credit_default +
+                      previous_campaign_outcome, data = bank, family = "binomial")
+
+summary(log_mod_full)
+
+#Importance of Previous Outcome
+
+plot_model(log_mod_full, type = "pred", terms = "previous_campaign_outcome") +
+  scale_x_continuous(breaks = 1:4, labels = unname(previous_labels[
+    log_mod_full$xlevels$previous_campaign_outcome])) +
+  labs(title = "Campaign History: Full Model",
+       x = "Previous campaign outcome",
+       y = "Probability of subscribing")
+
+#Importance of Job
+
+plot_model(log_mod_full, type = "pred", terms = "job") +
+  labs(title = "Job Category: Full Model",
+       x = "Job category",
+       y = "Probability of subscribing") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+#Importance of Credit Default
+plot_model(log_mod_full, type = "pred", terms = "credit_default") +
+  labs(title = "Credit Default: Full Model",
+       x = "Has credit in default?",
+       y = "Probability of subscribing")
+
+#Importance of Personal Loans
+
+plot_model(log_mod_full, type = "pred", terms = "personal_loan") +
+  labs(title = "Personal Loans: Full Model",
+       x = "Has a personal loan?",
+       y = "Probability of subscribing")
+
+#Importance of House Loans
+
+plot_model(log_mod_full, type = "pred", terms = "housing_loan") +
+  labs(title = "Housing Loans: Full Model",
+       x = "Has a housing loan?",
+       y = "Probability of subscribing")
+
+#Importance of Average Balance
+
+plot_model(log_mod_full, type = "pred", terms = "average_yearly_balance [-2000:5000 by=100]") +
+  labs(title = "Account Balance: Full Model",
+       subtitle = "Predictions shown for balances from -2,000 to 5,000 euros",
+       x = "Average yearly balance (euros)",
+       y = "Probability of subscribing")
+
+#Importance of Age
+
+plot_model(log_mod_full, type = "pred", terms = "age [all]") +
+  labs(title = "Age: Full Model",
+       x = "Age (years)",
+       y = "Probability of subscribing")
+
+#Importance of Age within each Job
+
+plot_model(log_mod_full, type = "pred", terms = c("age [all]", "job"), colors = "Set3") +
+  facet_wrap(~group, ncol = 3) +
+  labs(title = "Age and Subscription Probability Within Each Job",
+       x = "Age (years)",
+       y = "Probability of subscribing") +
+  theme(legend.position = "none")
+
+#Average percentage of No Previously Contacted who subscribe
+
+predict(log_mod_full, newdata = data.frame(age = mean(bank$age),
+        average_yearly_balance = mean(bank$average_yearly_balance),
+        job = "admin.", housing_loan = "no", personal_loan = "no",
+        credit_default = "no",
+        previous_campaign_outcome = "not_previously_contacted"),
+        type = "response") * 100
+
+#Average percentage of Success who subscribe
+
+predict(log_mod_full, newdata = data.frame(age = mean(bank$age),
+        average_yearly_balance = mean(bank$average_yearly_balance),
+        job = "admin.", housing_loan = "no", personal_loan = "no",
+        credit_default = "no",
+        previous_campaign_outcome = "success"),
+        type = "response") * 100
+
+#Average percentage of Failure who subscribe
+
+predict(log_mod_full, newdata = data.frame(age = mean(bank$age),
+        average_yearly_balance = mean(bank$average_yearly_balance),
+        job = "admin.", housing_loan = "no", personal_loan = "no",
+        credit_default = "no",
+        previous_campaign_outcome = "failure"),
+        type = "response") * 100
+
+#Average percentage of Other who subscribe
+
+predict(log_mod_full, newdata = data.frame(age = mean(bank$age),
+        average_yearly_balance = mean(bank$average_yearly_balance),
+        job = "admin.", housing_loan = "no", personal_loan = "no",
+        credit_default = "no",
+        previous_campaign_outcome = "other"),
+        type = "response") * 100
+```
+
+```{r, Insights & Recommendations}
+
+## Insights & Recommendations
+
+### Main Findings
+
+#The full model had the lowest AIC (approximately 28,881), making it the best
+#model among those tested based on fit and complexity.
+
+#After accounting for the other variables:
+
+#* Customers with previous campaign success had a higher estimated probability
+#of subscribing than those with previous failure.
+
+#* Customers with housing or personal loans had a lower estimated probability
+#of subscribing.
+
+#* Students and retired customers had a higher estimated probability than
+#customers in administrative jobs.
+
+#* Higher balances were associated with a small increase in subscription
+#probability.
+
+#* The age relationship changed across models, so age alone does not tell the
+#full story.
+
+#* The evidence for credit default was weaker than for campaign history and
+#loan status.
+
+### Recommendations
+
+#* Test follow-up campaigns for customers with previous successful outcomes.
+
+#* Consider both several customer characteristics together and only
+#a few or individual characteristics when planning campaigns.
+
+#* Track campaign costs and deposit amounts to assess profitability.
+
+### Limitations
+
+#These results show relationships, not cause and effect. The data comes from
+#one Portuguese bank during 2008–2010. Although the full model had the lowest
+#AIC, it still needs testing on new data before being used for future campaigns.
